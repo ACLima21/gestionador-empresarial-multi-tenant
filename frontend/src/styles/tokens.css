@@ -1,0 +1,29 @@
+:root {
+  /* Colores corporativos dinámicos (personalizables por Tenant/Empresa) */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-secondary: #475569;
+
+  /* Superficies y fondos */
+  --bg-app: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-muted: #f1f5f9;
+  --border-subtle: #e2e8f0;
+
+  /* Textos */
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+
+  /* Radios y espaciado */
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+}
+
+[data-theme="dark"] {
+  --bg-app: #0f172a;
+  --bg-surface: #1e293b;
+  --bg-muted: #334155;
+  --border-subtle: #334155;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}

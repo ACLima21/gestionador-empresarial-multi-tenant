@@ -4,9 +4,10 @@
   --color-primary-hover: #1d4ed8;
   --color-secondary: #475569;
 
-  /* Superficies y bordes */
+  /* Superficies y fondos */
   --bg-app: #f8fafc;
   --bg-surface: #ffffff;
+  --bg-muted: #f1f5f9;
   --border-subtle: #e2e8f0;
 
   /* Textos */
@@ -21,6 +22,7 @@
 [data-theme="dark"] {
   --bg-app: #0f172a;
   --bg-surface: #1e293b;
+  --bg-muted: #334155;
   --border-subtle: #334155;
   --text-main: #f8fafc;
   --text-muted: #94a3b8;

@@ -59,9 +59,13 @@ Marque la opción que corresponda según **Conventional Commits**:
 
 ### Multi-tenancy (si aplica)
 
-- [ ] Se respeta el aislamiento por tenant mediante `tenant_id` y/o la cabecera `X-Tenant-ID`.
+- [ ] El backend **autentica al usuario** antes de procesar la solicitud.
+- [ ] El backend **valida la autorización del usuario sobre el tenant** solicitado (pertenencia al tenant y rol habilitado).
+- [ ] El backend **aplica el aislamiento de datos mediante `tenant_id`** en todas las consultas y mutaciones.
 - [ ] Las consultas y mutaciones no filtran datos entre empresas.
 - [ ] Se validan los roles y permisos del usuario antes de acceder al recurso.
+
+> **Importante:** la cabecera `X-Tenant-ID` **únicamente proporciona contexto** de tenant y **no debe considerarse un mecanismo de seguridad por sí solo**. La autenticación del usuario, la autorización sobre el tenant y el filtrado por `tenant_id` son responsabilidad obligatoria del backend.
 
 ## Evidencia de pruebas
 

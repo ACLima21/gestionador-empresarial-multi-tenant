@@ -66,4 +66,9 @@ Los errores de autenticación usarán `401 Unauthorized`; un usuario autenticado
 | `GET` | `/api/v1/health` | Comprobar el estado del servicio. | Público |
 | `GET` | `/api/v1/tenants/me` | Consultar el tenant asociado al contexto autenticado. | Autenticado |
 
-Los endpoints son un borrador para el MVP; los métodos, permisos y formatos definitivos deben confirmarse junto con la implementación.
+Los endpoints son un borrador para el MVP; los métodos, permisos y formatos definitivos deben confirmarse junto con la implementación. En particular:
+
+- **`POST /api/v1/auth/register`:** Está pendiente definir si el registro crea únicamente el usuario o también un tenant y su membresía inicial, así como la respuesta y si el registro inicia una sesión.
+- **`GET /api/v1/tenants/me`:** Está pendiente definir qué tenant devuelve cuando el usuario pertenece a varios tenants o no tiene un contexto activo, además del formato de la respuesta. El tenant deberá autorizarse en cada solicitud protegida, no solo al autenticar al usuario.
+
+El tipo de credencial de sesión aún no está decidido: JWT es una posibilidad por evaluar, no una decisión aprobada. Del mismo modo, SQLx se mantiene como opción propuesta para el acceso a PostgreSQL y no como una dependencia ya seleccionada.

@@ -61,7 +61,7 @@ impl TenantSettings {
             "Debe ser un color hexadecimal, por ejemplo #475569",
         )
         .check(
-            self.branding.logo_url.as_deref().map_or(true, |u| {
+            self.branding.logo_url.as_deref().is_none_or(|u| {
                 (u.starts_with("https://") || u.starts_with("http://")) && u.len() <= 500
             }),
             "settings.branding.logoUrl",

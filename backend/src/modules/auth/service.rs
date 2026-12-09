@@ -10,7 +10,19 @@ use argon2::{
     Argon2,
 };
 use sqlx::{types::Json, PgPool};
+use std::sync::OnceLock;
 use uuid::Uuid;
+
+/// Hash ficticio precalculado para mantener tiempo constante cuando el correo no existe.
+/// Se usa exclusivamente en la rama de "usuario no encontrado" del login.
+static DUMMY_HASH: OnceLock<String> = OnceLock::new();
+
+fn dummy_hash() -> &'static str {
+    DUMMY_HASH.get_or_init(|| {
+        // Se genera una sola vez al primer acceso; en producción esto es el arranque.
+        hash_password("dummy-password-for-timing-protection-only").unwrap_or_default()
+    })
+}
 
 pub fn hash_password(password: &str) -> Result<String, AppError> {
     let salt = SaltString::generate(&mut OsRng);
@@ -99,40 +111,54 @@ pub async fn login(
     .fetch_optional(db)
     .await?;
 
-    let (user_id, hash, full_name, active) = row.ok_or_else(invalid)?;
-    if !verify_async(req.password, hash).await || !active {
-        return Err(invalid());
+    // Timing-safe: si el correo no existe ejecutamos igualmente Argon2 contra un hash ficticio
+    // para que el tiempo de respuesta no revele si la cuenta existe o no.
+    match row {
+        None => {
+            let dummy = dummy_hash().to_string();
+            verify_async(req.password, dummy).await;
+            Err(invalid())
+        }
+        Some((user_id, hash, full_name, active)) => {
+            if !verify_async(req.password, hash).await || !active {
+                return Err(invalid());
+            }
+
+            let memberships: Vec<(Uuid, String)> = sqlx::query_as(
+                "SELECT m.tenant_id, m.role FROM memberships m
+                   JOIN tenants t ON t.id = m.tenant_id
+                  WHERE m.user_id = $1 AND t.status = 'active'
+                  ORDER BY m.created_at",
+            )
+            .bind(user_id)
+            .fetch_all(db)
+            .await?;
+
+            let (tenant_id, role) = match (req.tenant_id, memberships.as_slice()) {
+                (_, []) => {
+                    return Err(AppError::Forbidden(
+                        "No perteneces a ninguna empresa activa".into(),
+                    ))
+                }
+                (Some(t), list) => list
+                    .iter()
+                    .find(|(id, _)| *id == t)
+                    .cloned()
+                    .ok_or_else(|| {
+                        AppError::Forbidden("No tienes acceso a esa empresa".into())
+                    })?,
+                (None, [one]) => one.clone(),
+                (None, _) => {
+                    return Err(AppError::BadRequest(
+                        "Perteneces a varias empresas: indica tenantId".into(),
+                    ))
+                }
+            };
+
+            let email = req.email.trim().to_lowercase();
+            build_auth(db, cfg, UserDto { id: user_id, email, full_name, role, tenant_id }).await
+        }
     }
-
-    let memberships: Vec<(Uuid, String)> = sqlx::query_as(
-        "SELECT m.tenant_id, m.role FROM memberships m
-           JOIN tenants t ON t.id = m.tenant_id
-          WHERE m.user_id = $1 AND t.status = 'active'
-          ORDER BY m.created_at",
-    )
-    .bind(user_id)
-    .fetch_all(db)
-    .await?;
-
-    let (tenant_id, role) = match (req.tenant_id, memberships.as_slice()) {
-        (_, []) => {
-            return Err(AppError::Forbidden("No perteneces a ninguna empresa activa".into()))
-        }
-        (Some(t), list) => list
-            .iter()
-            .find(|(id, _)| *id == t)
-            .cloned()
-            .ok_or_else(|| AppError::Forbidden("No tienes acceso a esa empresa".into()))?,
-        (None, [one]) => one.clone(),
-        (None, _) => {
-            return Err(AppError::BadRequest(
-                "Perteneces a varias empresas: indica tenantId".into(),
-            ))
-        }
-    };
-
-    let email = req.email.trim().to_lowercase();
-    build_auth(db, cfg, UserDto { id: user_id, email, full_name, role, tenant_id }).await
 }
 
 async fn build_auth(
@@ -171,5 +197,28 @@ mod tests {
         let h = hash_password("secreto123").unwrap();
         assert!(verify_password("secreto123", &h));
         assert!(!verify_password("otra", &h));
+    }
+
+    // 1.3-a: el hash no contiene la contraseña en claro
+    #[test]
+    fn hash_does_not_contain_plaintext() {
+        let password = "mi_contrasena_super_secreta";
+        let h = hash_password(password).unwrap();
+        assert!(!h.contains(password), "El hash no debe contener la contraseña en claro");
+    }
+
+    // 1.3-b: el hash empieza por "$argon2id$" (confirma argon2id con salt aleatorio)
+    #[test]
+    fn hash_starts_with_argon2id() {
+        let h = hash_password("cualquier").unwrap();
+        assert!(h.starts_with("$argon2id$"), "Se esperaba formato argon2id, obtenido: {h}");
+    }
+
+    // 1.3-c: dos hashes de la misma contraseña son distintos (salt aleatorio por contraseña)
+    #[test]
+    fn two_hashes_differ() {
+        let h1 = hash_password("misma").unwrap();
+        let h2 = hash_password("misma").unwrap();
+        assert_ne!(h1, h2, "Cada hash debe usar un salt diferente");
     }
 }

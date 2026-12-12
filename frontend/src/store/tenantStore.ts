@@ -1,28 +1,18 @@
 import { create } from 'zustand';
 import type { Tenant, User } from '../types';
 
-interface TenantState {
+export interface TenantState {
   currentTenant: Tenant | null;
   currentUser: User | null;
-  setCurrentTenant: (tenant: Tenant) => void;
+  setCurrentTenant: (tenant: Tenant | null) => void;
   setCurrentUser: (user: User | null) => void;
+  clearTenantContext: () => void;
 }
 
 export const useTenantStore = create<TenantState>((set) => ({
-  currentTenant: {
-    id: 't-corp-01',
-    name: 'Corporación Andina S.A.',
-    subdomain: 'andina',
-    plan: 'enterprise',
-    status: 'active',
-  },
-  currentUser: {
-    id: 'u-001',
-    email: 'admin@andina.com',
-    fullName: 'Héctor Robles',
-    role: 'admin',
-    tenantId: 't-corp-01',
-  },
+  currentTenant: null,
+  currentUser: null,
   setCurrentTenant: (tenant) => set({ currentTenant: tenant }),
   setCurrentUser: (user) => set({ currentUser: user }),
+  clearTenantContext: () => set({ currentTenant: null, currentUser: null }),
 }));

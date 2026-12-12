@@ -1,20 +1,68 @@
 import axios from 'axios';
-import { useTenantStore } from '../store/tenantStore';
+import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
+
+export interface ApiAuthBridge {
+  getToken: () => string | null;
+  getTenantId: () => string | null;
+  onUnauthorized: (reason: string) => void;
+}
+
+const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register'];
+
+let authBridge: ApiAuthBridge = {
+  getToken: () => null,
+  getTenantId: () => null,
+  onUnauthorized: () => undefined,
+};
+
+export function configureApiAuth(bridge: ApiAuthBridge): void {
+  authBridge = bridge;
+}
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1',
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Interceptor para inyectar automáticamente el Tenant-ID en las peticiones al backend en Rust
-api.interceptors.request.use((config) => {
-  const currentTenant = useTenantStore.getState().currentTenant;
-  if (currentTenant) {
-    config.headers['X-Tenant-ID'] = currentTenant.id;
+function isPublicAuthRequest(url?: string): boolean {
+  if (!url) {
+    return false;
   }
+  return PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
+}
+
+// Interceptor de solicitud: adjunta JWT y X-Tenant-ID (únicamente como contexto de empresa)
+api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  const token = authBridge.getToken();
+  const tenantId = authBridge.getTenantId();
+
+  if (token) {
+    config.headers.set('Authorization', `Bearer ${token}`);
+
+    if (tenantId) {
+      config.headers.set('X-Tenant-ID', tenantId);
+    }
+  }
+
   return config;
 });
+
+// Interceptor de respuesta: invalida la sesión local si el backend rechaza el token con 401
+api.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError) => {
+    const status = error.response?.status;
+    const requestUrl = error.config?.url;
+
+    if (status === 401 && !isPublicAuthRequest(requestUrl) && authBridge.getToken()) {
+      authBridge.onUnauthorized('Tu sesión ha expirado o no es válida. Inicia sesión nuevamente.');
+    }
+
+    return Promise.reject(error);
+  },
+);
 
 export default api;

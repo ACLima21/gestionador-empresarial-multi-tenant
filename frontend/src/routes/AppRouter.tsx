@@ -1,60 +1,41 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
-import { LoginPage } from '../pages/auth/LoginPage';
-import { DashboardOverviewPage } from '../pages/dashboard/DashboardOverviewPage';
-import { ProductsListPage } from '../pages/products/ProductsListPage';
 import { AccountsPage } from '../pages/accounts/AccountsPage';
-import { TenantSettingsPage } from '../pages/settings/TenantSettingsPage';
+import { LoginPage } from '../pages/auth/LoginPage';
+import { RegisterPage } from '../pages/auth/RegisterPage';
+import { DashboardOverviewPage } from '../pages/dashboard/DashboardOverviewPage';
 import { NotFoundPage } from '../pages/error/NotFoundPage';
+import { ProductsListPage } from '../pages/products/ProductsListPage';
+import { TenantSettingsPage } from '../pages/settings/TenantSettingsPage';
+import { ProtectedRoute } from './ProtectedRoute';
+import { PublicRoute } from './PublicRoute';
 
-export const AppRouter: React.FC = () => {
+export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Rutas Públicas / Auth */}
-        <Route path="/login" element={<LoginPage />} />
+        {/* Rutas públicas de acceso (redirigen al dashboard si ya existe sesión) */}
+        <Route element={<PublicRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
 
-        {/* Rutas Privadas del Tenant (dentro del Layout principal) */}
-        <Route
-          path="/dashboard"
-          element={
-            <AppLayout>
-              <DashboardOverviewPage />
-            </AppLayout>
-          }
-        />
-        <Route
-          path="/products"
-          element={
-            <AppLayout>
-              <ProductsListPage />
-            </AppLayout>
-          }
-        />
-        <Route
-          path="/accounts"
-          element={
-            <AppLayout>
-              <AccountsPage />
-            </AppLayout>
-          }
-        />
-        <Route
-          path="/settings"
-          element={
-            <AppLayout>
-              <TenantSettingsPage />
-            </AppLayout>
-          }
-        />
+        {/* Rutas protegidas del Tenant autenticado */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<AppLayout />}>
+            <Route path="/dashboard" element={<DashboardOverviewPage />} />
+            <Route path="/products" element={<ProductsListPage />} />
+            <Route path="/accounts" element={<AccountsPage />} />
+            <Route path="/settings" element={<TenantSettingsPage />} />
+          </Route>
+        </Route>
 
         {/* Redirección por defecto */}
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        
+
         {/* Ruta 404 */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );
-};
+}

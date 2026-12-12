@@ -1,67 +1,128 @@
-import React from 'react';
-import { Sliders, Save, Database, Key } from 'lucide-react';
-import { useTenantStore } from '../../store/tenantStore';
+import { Database, Key, RefreshCw, Sliders } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
+import { useAuthStore } from '../../store/authStore';
 
-export const TenantSettingsPage: React.FC = () => {
-  const { currentTenant } = useTenantStore();
+export function TenantSettingsPage() {
+  const tenant = useAuthStore((state) => state.tenant);
+  const refreshTenant = useAuthStore((state) => state.refreshTenant);
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div>
-        <h2 className="text-xl font-bold text-slate-800">Configuración del Tenant</h2>
-        <p className="text-xs text-slate-500 mt-0.5">Parámetros corporativos y conexión a la base de datos de la organización</p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-[var(--text-main)]">Configuración del Tenant</h2>
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            Parámetros corporativos y contexto multi-tenant validado por el backend
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => void refreshTenant()}
+        >
+          <RefreshCw className="w-4 h-4" />
+          <span>Sincronizar con servidor</span>
+        </Button>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-6 space-y-6">
-        <div className="border-b border-slate-100 pb-4">
-          <h3 className="font-semibold text-slate-800 flex items-center gap-2 text-sm">
-            <Sliders className="w-4 h-4 text-blue-600" />
-            Datos Generales de la Empresa
+      <div className="bg-[var(--bg-surface)] rounded-[var(--radius-lg)] border border-[var(--border-subtle)] shadow-xs p-5 sm:p-6 space-y-6">
+        <div className="border-b border-[var(--border-subtle)] pb-4">
+          <h3 className="font-semibold text-[var(--text-main)] flex items-center gap-2 text-sm">
+            <Sliders className="w-4 h-4 text-[var(--color-primary)]" />
+            <span>Datos Generales de la Empresa</span>
           </h3>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Nombre Comercial</label>
-            <input 
-              type="text" 
-              defaultValue={currentTenant?.name}
-              className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 text-slate-800"
+            <label
+              htmlFor="tenant-name"
+              className="block text-xs font-semibold text-[var(--text-main)] uppercase mb-1"
+            >
+              Nombre Comercial
+            </label>
+            <input
+              id="tenant-name"
+              type="text"
+              value={tenant?.name ?? ''}
+              readOnly
+              className="w-full text-sm border border-[var(--border-subtle)] rounded-[var(--radius-md)] px-3 py-2 bg-[var(--bg-muted)] text-[var(--text-main)]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Subdominio Tenant</label>
-            <input 
-              type="text" 
-              defaultValue={`${currentTenant?.subdomain}.app.com`}
-              disabled
-              className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 bg-slate-100 text-slate-500 font-mono"
+            <label
+              htmlFor="tenant-subdomain"
+              className="block text-xs font-semibold text-[var(--text-main)] uppercase mb-1"
+            >
+              Subdominio Tenant
+            </label>
+            <input
+              id="tenant-subdomain"
+              type="text"
+              value={tenant?.subdomain ?? ''}
+              readOnly
+              className="w-full text-sm border border-[var(--border-subtle)] rounded-[var(--radius-md)] px-3 py-2 bg-[var(--bg-muted)] text-[var(--text-muted)] font-mono"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="tenant-locale"
+              className="block text-xs font-semibold text-[var(--text-main)] uppercase mb-1"
+            >
+              Idioma / Moneda
+            </label>
+            <input
+              id="tenant-locale"
+              type="text"
+              value={
+                tenant?.settings
+                  ? `${tenant.settings.locale} · ${tenant.settings.currency}`
+                  : 'es-EC · USD'
+              }
+              readOnly
+              className="w-full text-sm border border-[var(--border-subtle)] rounded-[var(--radius-md)] px-3 py-2 bg-[var(--bg-muted)] text-[var(--text-muted)]"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="tenant-timezone"
+              className="block text-xs font-semibold text-[var(--text-main)] uppercase mb-1"
+            >
+              Zona Horaria
+            </label>
+            <input
+              id="tenant-timezone"
+              type="text"
+              value={tenant?.settings?.timezone ?? 'America/Guayaquil'}
+              readOnly
+              className="w-full text-sm border border-[var(--border-subtle)] rounded-[var(--radius-md)] px-3 py-2 bg-[var(--bg-muted)] text-[var(--text-muted)]"
             />
           </div>
         </div>
 
-        <div className="border-b border-slate-100 pb-4 pt-2">
-          <h3 className="font-semibold text-slate-800 flex items-center gap-2 text-sm">
-            <Database className="w-4 h-4 text-emerald-600" />
-            Aislamiento de Datos Multi-Tenant
+        <div className="border-b border-[var(--border-subtle)] pb-4 pt-2">
+          <h3 className="font-semibold text-[var(--text-main)] flex items-center gap-2 text-sm">
+            <Database className="w-4 h-4 text-[var(--color-primary)]" />
+            <span>Aislamiento de Datos Multi-Tenant</span>
           </h3>
         </div>
 
-        <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs text-slate-600">
-          <p><span className="font-semibold text-slate-700">Estrategia de Multi-Tenancy:</span> Tenant-ID discriminatorio en esquema compartido (definido con BD / DevOps - Cedeño).</p>
-          <div className="flex items-center gap-2 font-mono text-[11px] text-slate-700">
-            <Key className="w-3.5 h-3.5 text-blue-600" />
-            <span>X-Tenant-ID Header: <strong>{currentTenant?.id}</strong></span>
+        <div className="p-4 bg-[var(--bg-muted)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] space-y-2 text-xs text-[var(--text-muted)]">
+          <p>
+            <span className="font-semibold text-[var(--text-main)]">Seguridad Multi-Tenant:</span>{' '}
+            El backend verifica tu JWT y tu membresía activa en PostgreSQL en cada solicitud
+            protegida; la cabecera <code className="font-mono">X-Tenant-ID</code> solo actúa como
+            contexto.
+          </p>
+          <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--text-main)] break-all">
+            <Key className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
+            <span>
+              Tenant ID activo: <strong>{tenant?.id ?? '—'}</strong>
+            </span>
           </div>
-        </div>
-
-        <div className="flex justify-end">
-          <button className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition shadow-xs">
-            <Save className="w-4 h-4" />
-            <span>Guardar Cambios</span>
-          </button>
         </div>
       </div>
     </div>
   );
-};
+}

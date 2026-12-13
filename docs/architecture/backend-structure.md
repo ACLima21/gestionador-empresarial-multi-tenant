@@ -1,61 +1,73 @@
-# Propuesta de arquitectura y estructura del backend
+# Arquitectura y estructura actual del backend
 
-**Estado:** Propuesta inicial para el MVP.
+**Estado:** descripción de la implementación presente en `backend/`. Las capacidades no implementadas se identifican como pendientes, no como decisiones ya acordadas.
 
-El backend se implementará en Rust y será responsable de la API, la lógica de negocio, la autenticación y el aislamiento entre tenants. Las decisiones de framework, mecanismo de autenticación y persistencia deben confirmarse con el equipo antes de iniciar su implementación.
+## Stack y responsabilidades
 
-## Framework y acceso a datos
+- **Lenguaje y framework:** Rust + Axum.
+- **Base de datos y migraciones:** PostgreSQL + SQLx.
+- El backend expone la API versionada bajo `/api/v1`, ejecuta la lógica de negocio, autentica solicitudes y aplica autorización y aislamiento por tenant.
+- La configuración de ejecución se carga desde variables de entorno; JWT usa `JWT_SECRET` y `JWT_TTL_HOURS`.
 
-- **Framework web:** Se propone Axum por su integración con Tokio y su modelo de extractores y middleware. Actix Web es una alternativa que el equipo puede evaluar antes de fijar la decisión.
-- **Base de datos:** PostgreSQL es la base de datos definida para el proyecto en el README. Se propone evaluar SQLx para acceso asíncrono y consultas SQL; su adopción todavía no está aprobada.
-- **Autenticación:** El uso de JWT no está definido ni aprobado. El formato y el mecanismo de las credenciales de sesión se acordarán al concretar el contrato de autenticación.
-
-## Estructura propuesta
-
-La documentación general del proyecto vive en `docs/` en la raíz del repositorio. Cuando se cree el backend, se propone organizarlo por responsabilidades y por módulos de negocio:
+## Organización implementada
 
 ```text
 backend/
-├── Cargo.toml
 ├── migrations/
+│   └── 0001_init.sql
 └── src/
+    ├── config.rs
+    ├── db.rs
+    ├── errors.rs
     ├── main.rs
-    ├── config/
-    │   └── mod.rs
-    ├── db/
-    │   └── mod.rs
-    ├── errors/
-    │   └── mod.rs
     ├── middleware/
-    │   └── mod.rs
-    └── modules/
-        ├── auth/
-        │   ├── mod.rs
-        │   ├── handlers.rs
-        │   ├── models.rs
-        │   └── service.rs
-        ├── tenants/
-        │   ├── mod.rs
-        │   ├── handlers.rs
-        │   ├── models.rs
-        │   └── service.rs
-        ├── users/
-        │   ├── mod.rs
-        │   ├── handlers.rs
-        │   ├── models.rs
-        │   └── service.rs
-        ├── customers/
-        ├── products/
-        ├── inventory/
-        └── sales/
+    │   └── auth.rs
+    ├── modules/
+    │   ├── auth/
+    │   ├── customers/
+    │   ├── products/
+    │   ├── tenants/
+    │   └── users/
+    ├── response.rs
+    ├── routes.rs
+    └── state.rs
 ```
 
-Cada módulo de negocio puede incorporar los archivos que necesite. Si la lógica de persistencia crece, se puede separar en un `repository.rs`; no es necesario crear esa capa antes de que exista ese requerimiento. Las migraciones se mantienen fuera de `src/`, en `backend/migrations/`.
+Los módulos separan rutas/handlers, modelos y servicios. SQLx ejecuta las migraciones existentes al iniciar el backend. `inventory`, `sales` y otros módulos del MVP todavía no aparecen en esta estructura implementada.
 
-## Aislamiento multi-tenant
+## Identidad, empresa y membresía
 
-1. **Autenticación:** En cada solicitud a una ruta protegida se validarán las credenciales de sesión y se establecerá la identidad del usuario. Si el usuario opera en varios tenants, el contexto activo deberá verificarse contra sus membresías autorizadas en esa misma solicitud; no basta con validarlo al iniciar sesión.
-2. **Contexto de tenant:** En cada solicitud protegida, el backend resolverá y autorizará el tenant correspondiente. No se debe confiar en un `tenant_id` enviado por el cliente sin comprobar en esa solicitud que el usuario tenga acceso a ese tenant.
-3. **Acceso a datos:** Las operaciones sobre recursos de tenant deben aplicar el contexto autorizado en las consultas y escrituras. La verificación debe realizarse en el backend, nunca depender del frontend.
+- `users` representa cuentas globales, identificadas por correo único y normalizado a minúsculas. Las contraseñas se guardan como hashes Argon2, no en texto plano.
+- `tenants` representa empresas y contiene nombre, subdominio, plan, estado y configuración JSONB.
+- `memberships` relaciona usuarios y empresas, con una clave primaria compuesta (`user_id`, `tenant_id`) y rol `admin`, `manager` u `operator`. El modelo permite que una cuenta pertenezca a varias empresas.
+- El registro público implementado crea de forma transaccional una empresa, su usuario inicial y su membresía como `admin`, y luego emite un token para esa empresa.
+- La migración actual también crea las tablas de `customers` y `products`, ambas asociadas con `tenant_id`. El detalle del esquema está en `docs/database/README.md`.
 
-El mecanismo concreto para transportar el contexto (por ejemplo, claims de un token o selección explícita del tenant) y las medidas adicionales de base de datos se definirán al implementar autenticación y persistencia. La mención de tokens no implica que JWT esté seleccionado.
+## Autenticación y sesión
+
+1. `POST /api/v1/auth/register` y `POST /api/v1/auth/login` emiten un JWT firmado con HS256.
+2. Los tokens incluyen el usuario (`sub`), el tenant (`tenant_id`) y los tiempos de emisión y expiración (`iat`, `exp`). La duración se configura con `JWT_TTL_HOURS`.
+3. Las rutas protegidas extraen `Authorization: Bearer <token>` y validan firma, algoritmo y expiración.
+4. No hay endpoint de cierre de sesión ni lista de revocación en la implementación actual. El logout del cliente consiste en descartar el token; este permanece utilizable hasta expirar salvo que cambie el mecanismo en una decisión futura.
+
+## Autorización y aislamiento multi-tenant
+
+El extractor `TenantCtx` es el contexto autenticado y autorizado que usan los handlers:
+
+1. Valida el JWT y obtiene el usuario y el tenant de sus claims.
+2. Si se envía `X-Tenant-ID`, comprueba que coincida con el `tenant_id` del token. La cabecera es contexto opcional, nunca una credencial ni fuente de autorización.
+3. En cada solicitud protegida consulta la membresía, el estado activo del usuario y el estado del tenant; obtiene el rol vigente desde la base de datos.
+4. Los handlers aplican las restricciones de rol necesarias y los servicios consultan o modifican registros usando el `tenant_id` de `TenantCtx`, no uno confiado del cuerpo de la solicitud.
+
+Al iniciar sesión, si el usuario tiene una sola membresía activa se selecciona automáticamente. Si tiene varias, debe enviar `tenantId`; el backend confirma que corresponde a una membresía autorizada antes de emitir el token de ese contexto. Cambiar de empresa requiere autenticarse para el tenant elegido; no se permite cambiar el tenant del token alterando `X-Tenant-ID`.
+
+## Contratos relacionados
+
+Los cuerpos JSON, respuestas, validaciones y códigos HTTP de autenticación y empresa se describen en `docs/api/api-guidelines.md`. Endpoints y permisos de los demás módulos están enumerados en `backend/README.md`.
+
+## Pendientes identificados
+
+- Implementar un mecanismo de revocación de sesión/logout, si el flujo acordado lo requiere.
+- Definir y documentar OpenAPI/Swagger; actualmente no existe especificación generada.
+- Añadir soporte para los módulos empresariales que aún no existen en el backend, conforme al alcance priorizado.
+- Mantener sincronizados contratos, migraciones y comportamiento real al integrar cambios del Sprint 2.

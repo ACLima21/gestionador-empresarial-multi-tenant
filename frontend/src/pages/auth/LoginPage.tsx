@@ -1,20 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Building, Building2, Info, Lock, Mail } from 'lucide-react';
+import { ArrowRight, Building, Building2, Lock, Mail } from 'lucide-react';
+import { Alert } from '../../components/feedback/Alert';
 import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Input';
 import { useAuthStore } from '../../store/authStore';
+import { validateLoginForm } from '../../utils/authValidation';
 
-/**
- * Pantalla de inicio de sesión conectada al endpoint real POST /api/v1/auth/login.
- * Contrato de estado disponible vía useAuthStore para coordinación con Frontend 2 (Paredes).
- */
 export function LoginPage() {
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
   const isLoading = useAuthStore((state) => state.isLoading);
   const error = useAuthStore((state) => state.error);
-  const fieldErrors = useAuthStore((state) => state.fieldErrors);
+  const serverFieldErrors = useAuthStore((state) => state.fieldErrors);
   const requiresTenantSelection = useAuthStore((state) => state.requiresTenantSelection);
   const sessionMessage = useAuthStore((state) => state.sessionMessage);
   const clearError = useAuthStore((state) => state.clearError);
@@ -23,6 +22,8 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [tenantId, setTenantId] = useState('');
+  const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -30,17 +31,40 @@ export function LoginPage() {
     };
   }, [clearError]);
 
+  const fieldErrors = { ...serverFieldErrors, ...localErrors };
+
+  const clearField = (field: string) => {
+    if (localErrors[field]) {
+      setLocalErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     clearSessionMessage();
+    setSuccessMessage(null);
 
-    const success = await login({
-      email,
+    const payload = {
+      email: email.trim(),
       password,
       ...(tenantId.trim() ? { tenantId: tenantId.trim() } : {}),
-    });
+    };
+
+    const validationErrors = validateLoginForm(payload, requiresTenantSelection);
+    if (Object.keys(validationErrors).length > 0) {
+      setLocalErrors(validationErrors);
+      return;
+    }
+
+    setLocalErrors({});
+    const success = await login(payload);
 
     if (success) {
+      setSuccessMessage('Credenciales verificadas. Ingresando al espacio de trabajo...');
       navigate('/dashboard', { replace: true });
     }
   };
@@ -59,103 +83,81 @@ export function LoginPage() {
         </div>
 
         {sessionMessage && (
-          <div
-            role="status"
-            className="mb-4 p-3 rounded-[var(--radius-md)] bg-[var(--bg-muted)] border border-[var(--border-subtle)] flex items-start gap-2 text-xs text-[var(--text-main)]"
-          >
-            <Info className="w-4 h-4 text-[var(--color-primary)] shrink-0 mt-0.5" />
-            <span>{sessionMessage}</span>
-          </div>
+          <Alert variant="info" className="mb-4">
+            {sessionMessage}
+          </Alert>
         )}
 
         {error && (
-          <div
-            role="alert"
-            className="mb-4 p-3 rounded-[var(--radius-md)] bg-red-50 border border-red-200 flex items-start gap-2 text-xs text-red-700"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
+          <Alert variant="error" className="mb-4">
+            {error}
+          </Alert>
+        )}
+
+        {successMessage && (
+          <Alert variant="success" className="mb-4">
+            {successMessage}
+          </Alert>
         )}
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
-          <div>
-            <label
-              htmlFor="login-email"
-              className="block text-xs font-semibold text-[var(--text-main)] uppercase tracking-wider mb-1"
-            >
-              Correo Electrónico
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
-              <input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isLoading}
-                className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
-                placeholder="usuario@empresa.com"
-                required
-              />
-            </div>
-            {fieldErrors.email && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p>
-            )}
-          </div>
+          <Input
+            id="login-email"
+            label="Correo Electrónico"
+            type="email"
+            autoComplete="email"
+            leftIcon={<Mail className="w-4 h-4" />}
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              clearField('email');
+            }}
+            disabled={isLoading}
+            placeholder="usuario@empresa.com"
+            error={fieldErrors.email}
+            required
+          />
 
-          <div>
-            <label
-              htmlFor="login-password"
-              className="block text-xs font-semibold text-[var(--text-main)] uppercase tracking-wider mb-1"
-            >
-              Contraseña
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
-              <input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading}
-                className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
-                placeholder="••••••••"
-                required
-              />
-            </div>
-            {fieldErrors.password && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.password}</p>
-            )}
-          </div>
+          <Input
+            id="login-password"
+            label="Contraseña"
+            type="password"
+            autoComplete="current-password"
+            showPasswordToggle
+            leftIcon={<Lock className="w-4 h-4" />}
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              clearField('password');
+            }}
+            disabled={isLoading}
+            placeholder="••••••••"
+            error={fieldErrors.password}
+            required
+          />
 
           {requiresTenantSelection && (
-            <div>
-              <label
-                htmlFor="login-tenant-id"
-                className="block text-xs font-semibold text-[var(--text-main)] uppercase tracking-wider mb-1"
-              >
-                ID de Empresa (Tenant)
-              </label>
-              <div className="relative">
-                <Building className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
-                <input
-                  id="login-tenant-id"
-                  type="text"
-                  value={tenantId}
-                  onChange={(e) => setTenantId(e.target.value)}
-                  disabled={isLoading}
-                  className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] font-mono focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
-                  placeholder="UUID de la empresa"
-                  required
-                />
-              </div>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
-                Tu cuenta pertenece a varias empresas. Indica el identificador de la empresa con la
-                que deseas operar.
+            <div className="p-3 rounded-[var(--radius-md)] bg-[var(--bg-muted)] border border-[var(--border-subtle)] space-y-2">
+              <p className="text-xs font-medium text-[var(--text-main)]">
+                Selección de contexto empresarial requerida
               </p>
+              <Input
+                id="login-tenant-id"
+                label="ID de Empresa (Tenant)"
+                type="text"
+                leftIcon={<Building className="w-4 h-4" />}
+                value={tenantId}
+                onChange={(e) => {
+                  setTenantId(e.target.value);
+                  clearField('tenantId');
+                }}
+                disabled={isLoading}
+                className="font-mono"
+                placeholder="UUID de la empresa"
+                helperText="Tu cuenta pertenece a varias empresas. Ingresa el identificador de la empresa con la que deseas operar."
+                error={fieldErrors.tenantId}
+                required
+              />
             </div>
           )}
 

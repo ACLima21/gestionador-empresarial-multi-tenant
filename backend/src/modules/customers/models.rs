@@ -1,4 +1,5 @@
 use crate::errors::*;
+use crate::response::Nullable;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
@@ -23,11 +24,19 @@ pub struct ListQuery {
     pub q: Option<String>,
 }
 
+/// Cuerpo de creación/actualización de cliente.
+///
+/// En `POST` (creating=true) `name` es obligatorio.
+/// En `PATCH` todos los campos son opcionales:
+/// - Ausente: se mantiene el valor actual.
+/// - `null` explícito en JSON: borra el valor (escribe NULL en BD) — solo para `email` y `phone`.
 #[derive(Debug, Deserialize)]
 pub struct CustomerInput {
     pub name: Option<String>,
-    pub email: Option<String>,
-    pub phone: Option<String>,
+    #[serde(default)]
+    pub email: Nullable<String>,
+    #[serde(default)]
+    pub phone: Nullable<String>,
 }
 
 impl CustomerInput {
@@ -41,10 +50,14 @@ impl CustomerInput {
             ),
             None => v.check(!creating, "name", "El nombre es obligatorio"),
         };
-        if let Some(e) = &self.email {
-            v.check(is_valid_email(e.trim()), "email", "El formato del correo no es válido");
+        if let Nullable::Value(e) = &self.email {
+            v.check(
+                is_valid_email(e.trim()),
+                "email",
+                "El formato del correo no es válido",
+            );
         }
-        if let Some(p) = &self.phone {
+        if let Nullable::Value(p) = &self.phone {
             v.check(p.len() <= 30, "phone", "Teléfono demasiado largo");
         }
         v.finish()

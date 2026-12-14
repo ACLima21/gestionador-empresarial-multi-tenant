@@ -1,11 +1,11 @@
 # pita-backend
 
-Backend en Rust del Gestionador Empresarial Multi-Tenant. Sprint 1.
+Backend en Rust del Gestionador Empresarial Multi-Tenant. Sprint 2.
 
 ## Requisitos
 
 - Rust 1.85 o superior → https://rustup.rs
-- PostgreSQL 16 (local o vía `cedeno-db/`)
+- PostgreSQL 16 (local)
 
 ## Correr
 
@@ -30,6 +30,8 @@ cargo clippy -- -D warnings
 | POST | /auth/register | Público |
 | POST | /auth/login | Público |
 | GET | /auth/me | Autenticado |
+| POST | /auth/logout | Autenticado |
+| GET | /auth/tenants | Autenticado |
 | GET | /tenants/branding?subdomain= | Público |
 | GET | /tenants/me | Autenticado |
 | PATCH | /tenants/me | Admin |
@@ -53,7 +55,7 @@ cargo clippy -- -D warnings
 | Variable | Descripción | Default |
 |----------|-------------|---------|
 | DATABASE_URL | Cadena de conexión PostgreSQL | — (requerida) |
-| JWT_SECRET | Secreto JWT (mín. 32 chars) | — (requerida) |
+| JWT_SECRET | Secreto JWT (mín. 32 chars; no puede ser el valor de `.env.example`) | — (requerida) |
 | JWT_TTL_HOURS | Duración del token en horas | 8 |
 | PORT | Puerto del servidor | 8080 |
 | CORS_ORIGINS | Orígenes permitidos (separados por coma) | http://localhost:5173 |

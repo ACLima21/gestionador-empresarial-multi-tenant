@@ -43,6 +43,17 @@ pub struct AuthResponse {
     pub tenant: TenantDto,
 }
 
+/// Entrada en la lista de empresas del usuario autenticado (GET /auth/tenants).
+#[derive(Debug, Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct TenantMembership {
+    pub id: Uuid,
+    pub name: String,
+    pub subdomain: String,
+    pub role: String,
+    pub current: bool,
+}
+
 pub fn validate_password(v: &mut Validator, password: &str) {
     v.check(
         password.len() >= 8 && password.len() <= 128,
@@ -64,7 +75,9 @@ impl RegisterRequest {
     pub fn validate(&self) -> Result<(), AppError> {
         let sd = &self.subdomain;
         let sd_ok = (3..=30).contains(&sd.len())
-            && sd.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+            && sd
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
             && !sd.starts_with('-')
             && !sd.ends_with('-')
             && !RESERVED.contains(&sd.as_str());
@@ -84,7 +97,11 @@ impl RegisterRequest {
             "fullName",
             "El nombre es obligatorio (máx. 120 caracteres)",
         )
-        .check(is_valid_email(&self.email), "email", "El formato del correo no es válido");
+        .check(
+            is_valid_email(&self.email),
+            "email",
+            "El formato del correo no es válido",
+        );
         validate_password(&mut v, &self.password);
         v.finish()
     }
@@ -93,8 +110,16 @@ impl RegisterRequest {
 impl LoginRequest {
     pub fn validate(&self) -> Result<(), AppError> {
         let mut v = Validator::new();
-        v.check(!self.email.trim().is_empty(), "email", "El correo es obligatorio")
-            .check(!self.password.is_empty(), "password", "La contraseña es obligatoria");
+        v.check(
+            !self.email.trim().is_empty(),
+            "email",
+            "El correo es obligatorio",
+        )
+        .check(
+            !self.password.is_empty(),
+            "password",
+            "La contraseña es obligatoria",
+        );
         v.finish()
     }
 }

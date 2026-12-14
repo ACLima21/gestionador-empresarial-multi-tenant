@@ -7,17 +7,12 @@ use crate::{
 use sqlx::PgPool;
 use uuid::Uuid;
 
-pub async fn list(
-    db: &PgPool,
-    tenant_id: Uuid,
-    q: ListQuery,
-) -> Result<Page<UserDto>, AppError> {
+pub async fn list(db: &PgPool, tenant_id: Uuid, q: ListQuery) -> Result<Page<UserDto>, AppError> {
     let (page, per_page, offset) = paginate(q.page, q.per_page);
-    let total: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM memberships WHERE tenant_id = $1")
-            .bind(tenant_id)
-            .fetch_one(db)
-            .await?;
+    let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM memberships WHERE tenant_id = $1")
+        .bind(tenant_id)
+        .fetch_one(db)
+        .await?;
     let items = sqlx::query_as::<_, UserDto>(
         "SELECT u.id, u.email, u.full_name, m.role, m.tenant_id
            FROM memberships m JOIN users u ON u.id = m.user_id
@@ -29,7 +24,12 @@ pub async fn list(
     .bind(offset)
     .fetch_all(db)
     .await?;
-    Ok(Page { items, page, per_page, total })
+    Ok(Page {
+        items,
+        page,
+        per_page,
+        total,
+    })
 }
 
 pub async fn create(
@@ -42,7 +42,10 @@ pub async fn create(
     let hash = hash_async(req.password).await?;
 
     let mut tx = db.begin().await?;
-    // Si el correo ya existe, la restricción UNIQUE responde 409 (no se revela nada de otros tenants).
+    // Si el correo ya existe, la restricción UNIQUE responde 409.
+    // NOTA: el mensaje "El correo ya está registrado" revela que esa cuenta existe en el sistema
+    // (aunque no revela a qué empresa pertenece). Es una limitación conocida del esquema global
+    // de usuarios; se discute en el PR la opción de invitaciones vs. MVP de empresa única.
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO users (email, password_hash, full_name) VALUES ($1, $2, $3) RETURNING id",
     )
@@ -76,31 +79,35 @@ pub async fn change_role(
     role: &str,
 ) -> Result<UserDto, AppError> {
     if !valid_role(role) {
-        return Err(AppError::BadRequest("Rol inválido: admin, manager u operator".into()));
+        return Err(AppError::BadRequest(
+            "Rol inválido: admin, manager u operator".into(),
+        ));
     }
-    let res =
-        sqlx::query("UPDATE memberships SET role = $3 WHERE tenant_id = $1 AND user_id = $2")
-            .bind(tenant_id)
-            .bind(user_id)
-            .bind(role)
-            .execute(db)
-            .await?;
+    let res = sqlx::query("UPDATE memberships SET role = $3 WHERE tenant_id = $1 AND user_id = $2")
+        .bind(tenant_id)
+        .bind(user_id)
+        .bind(role)
+        .execute(db)
+        .await?;
     if res.rows_affected() == 0 {
-        return Err(AppError::NotFound("Usuario no encontrado en esta empresa".into()));
+        return Err(AppError::NotFound(
+            "Usuario no encontrado en esta empresa".into(),
+        ));
     }
     crate::modules::auth::service::current_user(db, user_id, tenant_id).await
 }
 
 /// Quita al usuario de ESTA empresa (la cuenta global no se borra).
 pub async fn remove(db: &PgPool, tenant_id: Uuid, user_id: Uuid) -> Result<(), AppError> {
-    let res =
-        sqlx::query("DELETE FROM memberships WHERE tenant_id = $1 AND user_id = $2")
-            .bind(tenant_id)
-            .bind(user_id)
-            .execute(db)
-            .await?;
+    let res = sqlx::query("DELETE FROM memberships WHERE tenant_id = $1 AND user_id = $2")
+        .bind(tenant_id)
+        .bind(user_id)
+        .execute(db)
+        .await?;
     if res.rows_affected() == 0 {
-        return Err(AppError::NotFound("Usuario no encontrado en esta empresa".into()));
+        return Err(AppError::NotFound(
+            "Usuario no encontrado en esta empresa".into(),
+        ));
     }
     Ok(())
 }

@@ -132,12 +132,27 @@ pub fn paginate(page: Option<i64>, per_page: Option<i64>) -> (i64, i64, i64) {
 /// Envuelve un campo opcional que puede ser omitido (no tocar) o puesto explícitamente en null
 /// (borrar) desde el cuerpo JSON.
 ///
-/// Deserialización:
-/// - campo ausente en JSON  →  `Nullable::Absent`   (COALESCE mantiene el valor actual)
-/// - `"campo": null`        →  `Nullable::Null`     (actualizar a NULL en BD)
-/// - `"campo": "valor"`     →  `Nullable::Value(v)` (actualizar al nuevo valor)
+/// # Semántica de deserialización
 ///
-/// Uso: `#[serde(default)] pub campo: Nullable<String>`
+/// | JSON recibido      | Resultado          | Efecto en BD           |
+/// |--------------------|--------------------|------------------------|
+/// | campo ausente      | `Nullable::Absent` | mantiene valor actual  |
+/// | `"campo": null`    | `Nullable::Null`   | escribe NULL           |
+/// | `"campo": "valor"` | `Nullable::Value`  | actualiza al nuevo valor|
+///
+/// # Uso obligatorio
+///
+/// El campo **debe** anotarse con `#[serde(default)]` en el struct contenedor.
+/// Sin esa anotación serde devuelve error cuando el campo está ausente, en lugar
+/// de llamar a `Nullable::default()` y producir `Absent`.
+///
+/// ```rust,ignore
+/// #[derive(Deserialize)]
+/// struct MyInput {
+///     #[serde(default)]          // ← obligatorio
+///     pub email: Nullable<String>,
+/// }
+/// ```
 #[derive(Debug, Default)]
 pub enum Nullable<T> {
     #[default]
@@ -148,9 +163,11 @@ pub enum Nullable<T> {
 
 impl<'de, T: serde::Deserialize<'de>> serde::Deserialize<'de> for Nullable<T> {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        // Cuando serde llega aquí, el campo SÍ está presente en el JSON.
+        // `Option<Option<T>>` distingue entre `null` (None) y un valor real (Some(Some(v))).
+        // El caso "ausente" nunca llega a este método: lo maneja `#[serde(default)]` → Absent.
         Option::<Option<T>>::deserialize(d).map(|v| match v {
-            None => Nullable::Null,
-            Some(None) => Nullable::Null,
+            None | Some(None) => Nullable::Null,
             Some(Some(inner)) => Nullable::Value(inner),
         })
     }
@@ -171,5 +188,53 @@ impl<T> Nullable<T> {
 
     pub fn is_absent(&self) -> bool {
         matches!(self, Nullable::Absent)
+    }
+}
+
+#[cfg(test)]
+mod nullable_tests {
+    use super::Nullable;
+    use serde::Deserialize;
+
+    /// Struct de prueba que usa Nullable correctamente (con #[serde(default)]).
+    #[derive(Debug, Deserialize)]
+    struct Input {
+        #[serde(default)]
+        email: Nullable<String>,
+        #[serde(default)]
+        phone: Nullable<String>,
+    }
+
+    #[test]
+    fn absent_field_produces_absent() {
+        // Si el campo no viene en el JSON → Absent (no tocar la BD)
+        let v: Input = serde_json::from_str(r#"{"phone":"123"}"#).unwrap();
+        assert!(v.email.is_absent(), "campo ausente debe ser Absent");
+        assert!(matches!(v.phone, Nullable::Value(ref s) if s == "123"));
+    }
+
+    #[test]
+    fn null_field_produces_null() {
+        // null explícito → Null (borrar el valor en BD)
+        let v: Input = serde_json::from_str(r#"{"email":null,"phone":"456"}"#).unwrap();
+        assert!(matches!(v.email, Nullable::Null), "null debe ser Null");
+        assert!(matches!(v.phone, Nullable::Value(_)));
+    }
+
+    #[test]
+    fn value_field_produces_value() {
+        let v: Input = serde_json::from_str(r#"{"email":"a@b.com"}"#).unwrap();
+        assert!(matches!(v.email, Nullable::Value(ref s) if s == "a@b.com"));
+        assert!(v.phone.is_absent());
+    }
+
+    #[test]
+    fn into_option_semantics() {
+        assert!(Nullable::<String>::Absent.into_option().is_none());
+        assert_eq!(Nullable::<String>::Null.into_option(), Some(None));
+        assert_eq!(
+            Nullable::Value("x".to_string()).into_option(),
+            Some(Some("x".to_string()))
+        );
     }
 }

@@ -22,6 +22,13 @@ cargo test
 cargo clippy -- -D warnings
 ```
 
+> **Requisitos para `cargo test`:**
+> Los tests de integración (`tests/api.rs`) usan `sqlx::test`, que crea una base temporal por cada test.
+> Necesitas:
+> - `DATABASE_URL` apuntando a un PostgreSQL 16 accesible (ej. `postgres://gestionador:gestionador@127.0.0.1:5432/gestionador`).
+> - El usuario de BD debe tener el privilegio `CREATEDB` (`ALTER ROLE gestionador CREATEDB;`).
+> - `JWT_SECRET` con al menos 32 caracteres y distinto del valor de `.env.example`.
+
 ## Endpoints bajo /api/v1
 
 | Método | Ruta | Acceso |
@@ -49,6 +56,24 @@ cargo clippy -- -D warnings
 | GET | /products/{id} | Todos |
 | PATCH | /products/{id} | Admin, Manager |
 | DELETE | /products/{id} | Admin, Manager |
+
+## Notas sobre endpoints
+
+**`POST /auth/logout`** — Cierra la sesión en el cliente descartando el token.
+El JWT **no se revoca en el servidor**: seguirá siendo válido hasta su expiración (`JWT_TTL_HOURS`).
+La revocación real queda pendiente como deuda técnica (requiere migración de BD).
+
+**`GET /tenants/branding`** — Requiere el parámetro `?subdomain=<valor>`. Sin él responde 400.
+
+**`DELETE` en cualquier recurso** — Responde HTTP 200 con `data: null` si la operación tiene éxito.
+
+## Scripts
+
+**`scripts/smoke-test.ps1`** — Requiere PowerShell 5.1 o superior.
+Ejecutar con:
+```powershell
+.\scripts\smoke-test.ps1 -BaseUrl "http://localhost:8080/api/v1"
+```
 
 ## Variables de entorno
 

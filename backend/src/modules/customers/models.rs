@@ -31,6 +31,7 @@ pub struct ListQuery {
 /// - Ausente: se mantiene el valor actual.
 /// - `null` explícito en JSON: borra el valor (escribe NULL en BD) — solo para `email` y `phone`.
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CustomerInput {
     pub name: Option<String>,
     #[serde(default)]

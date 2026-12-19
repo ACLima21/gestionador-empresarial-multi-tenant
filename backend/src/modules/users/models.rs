@@ -18,6 +18,7 @@ pub struct CreateUserRequest {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChangeRoleRequest {
     pub role: String,
 }

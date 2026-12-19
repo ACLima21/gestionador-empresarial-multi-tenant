@@ -1389,3 +1389,242 @@ async fn test_login_inactive_user(pool: PgPool) {
         "must use generic message: {body}"
     );
 }
+
+// ── TAREA 1: permisos de manager ─────────────────────────────────────────────
+
+#[sqlx::test(migrations = "./migrations")]
+async fn test_manager_permissions(pool: PgPool) {
+    let router = build_router(AppState::new(pool, test_config()));
+    let admin_tok = register(&router, "A", "mgr-a", "admin@mgr.test").await;
+
+    // Admin crea usuario con rol manager
+    let (status, body) = call(
+        &router,
+        Method::POST,
+        "/api/v1/users",
+        Some(&admin_tok),
+        None,
+        Some(json!({
+            "email": "mgr@mgr.test",
+            "fullName": "Manager",
+            "password": "Password123!",
+            "role": "manager"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "crear manager: {body}");
+
+    let (_, login_body) = login(&router, "mgr@mgr.test", None).await;
+    let mgr_tok = login_body["data"]["token"].as_str().unwrap().to_owned();
+
+    // Manager puede crear producto → 201
+    let (status, body) = call(
+        &router,
+        Method::POST,
+        "/api/v1/products",
+        Some(&mgr_tok),
+        None,
+        Some(json!({ "sku": "MGR-P1", "name": "Producto Manager", "price": 5.0 })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "manager crea producto: {body}");
+    let prod_id = body["data"]["id"].as_str().unwrap().to_owned();
+
+    // Manager puede editar producto → 200
+    let (status, body) = call(
+        &router,
+        Method::PATCH,
+        &format!("/api/v1/products/{prod_id}"),
+        Some(&mgr_tok),
+        None,
+        Some(json!({ "name": "Editado por manager" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "manager edita producto: {body}");
+
+    // Manager puede borrar producto → 200
+    let (status, body) = call(
+        &router,
+        Method::DELETE,
+        &format!("/api/v1/products/{prod_id}"),
+        Some(&mgr_tok),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "manager borra producto: {body}");
+
+    // Manager puede listar usuarios → 200
+    let (status, body) = call(
+        &router,
+        Method::GET,
+        "/api/v1/users",
+        Some(&mgr_tok),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "manager lista usuarios: {body}");
+
+    // Manager NO puede hacer PATCH /tenants/me → 403
+    let (status, body) = call(
+        &router,
+        Method::PATCH,
+        "/api/v1/tenants/me",
+        Some(&mgr_tok),
+        None,
+        Some(json!({ "name": "hack" })),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "manager no puede PATCH tenants/me: {body}"
+    );
+
+    // Manager NO puede crear usuarios → 403
+    let (status, body) = call(
+        &router,
+        Method::POST,
+        "/api/v1/users",
+        Some(&mgr_tok),
+        None,
+        Some(json!({
+            "email": "new@mgr.test",
+            "fullName": "New",
+            "password": "Password123!",
+            "role": "operator"
+        })),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "manager no puede crear usuarios: {body}"
+    );
+}
+
+// ── TAREA 1: operator no puede GET /users (403) ───────────────────────────────
+
+#[sqlx::test(migrations = "./migrations")]
+async fn test_operator_cannot_list_users(pool: PgPool) {
+    let router = build_router(AppState::new(pool, test_config()));
+    let admin_tok = register(&router, "A", "op-users-a", "admin@opusers.test").await;
+
+    let (status, _) = call(
+        &router,
+        Method::POST,
+        "/api/v1/users",
+        Some(&admin_tok),
+        None,
+        Some(json!({
+            "email": "op@opusers.test",
+            "fullName": "Op",
+            "password": "Password123!",
+            "role": "operator"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    let (_, login_body) = login(&router, "op@opusers.test", None).await;
+    let op_tok = login_body["data"]["token"].as_str().unwrap().to_owned();
+
+    let (status, body) = call(
+        &router,
+        Method::GET,
+        "/api/v1/users",
+        Some(&op_tok),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "operator no puede listar usuarios: {body}"
+    );
+}
+
+// ── TAREA 1: cambiar rol de membresía de otro tenant no es posible ────────────
+
+#[sqlx::test(migrations = "./migrations")]
+async fn test_cannot_change_role_of_other_tenant_user(pool: PgPool) {
+    let router = build_router(AppState::new(pool, test_config()));
+    let tok_a = register(&router, "A", "xrole-a", "admin@xrole-a.test").await;
+    let tok_b = register(&router, "B", "xrole-b", "admin@xrole-b.test").await;
+
+    // Obtener ID del admin de B
+    let (_, me_b) = call(
+        &router,
+        Method::GET,
+        "/api/v1/auth/me",
+        Some(&tok_b),
+        None,
+        None,
+    )
+    .await;
+    let uid_b = me_b["data"]["id"].as_str().unwrap().to_owned();
+
+    // Admin de A intenta cambiar el rol de un usuario que no pertenece a su tenant → 404
+    let (status, body) = call(
+        &router,
+        Method::PATCH,
+        &format!("/api/v1/users/{uid_b}"),
+        Some(&tok_a),
+        None,
+        Some(json!({ "role": "operator" })),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "usuario de otro tenant no visible: {body}"
+    );
+}
+
+// ── TAREA 2: JWT expirado → 401 JSON a través del router real ─────────────────
+
+#[sqlx::test(migrations = "./migrations")]
+async fn test_expired_token_returns_401_json(pool: PgPool) {
+    use jsonwebtoken::{encode, EncodingKey, Header};
+    use serde::Serialize;
+
+    let router = build_router(AppState::new(pool, test_config()));
+
+    #[derive(Serialize)]
+    struct Claims {
+        sub: uuid::Uuid,
+        tenant_id: uuid::Uuid,
+        iat: i64,
+        exp: i64,
+    }
+
+    let now = chrono::Utc::now().timestamp();
+    let claims = Claims {
+        sub: uuid::Uuid::new_v4(),
+        tenant_id: uuid::Uuid::new_v4(),
+        iat: now - 7200,
+        exp: now - 3600, // expiró hace 1 hora
+    };
+    let expired_token = encode(
+        &Header::default(),
+        &claims,
+        &EncodingKey::from_secret(b"test-secret-at-least-32-characters-long!"),
+    )
+    .unwrap();
+
+    let (status, body) = call(
+        &router,
+        Method::GET,
+        "/api/v1/products",
+        Some(&expired_token),
+        None,
+        None,
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "token expirado: {body}");
+    assert_eq!(body["status"], "error", "debe ser JSON de error: {body}");
+    assert_eq!(body["code"], 401, "code debe ser 401: {body}");
+}

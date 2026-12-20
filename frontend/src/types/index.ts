@@ -26,6 +26,17 @@ export interface Tenant {
   settings?: TenantSettings;
 }
 
+export interface TenantSummary {
+  id: string;
+  name: string;
+  subdomain: string;
+  role: UserRole | string;
+}
+
+export interface TenantMembership extends TenantSummary {
+  current: boolean;
+}
+
 export interface PublicBranding {
   name: string;
   subdomain: string;
@@ -53,7 +64,7 @@ export interface FieldError {
 
 export interface ApiErrorResponse {
   status: 'error';
-  data: FieldError[] | null;
+  data: FieldError[] | TenantSummary[] | null;
   message: string;
   code: number;
 }

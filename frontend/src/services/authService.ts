@@ -7,6 +7,7 @@ import type {
   PublicBranding,
   RegisterPayload,
   Tenant,
+  TenantMembership,
   User,
 } from '../types';
 
@@ -38,6 +39,17 @@ export const authService = {
     return response.data;
   },
 
+  /**
+   * GET /api/v1/auth/tenants — lista todas las empresas activas a las que pertenece el usuario.
+   */
+  async getUserTenants(): Promise<ApiResponse<TenantMembership[]>> {
+    const response = await api.get<ApiResponse<TenantMembership[]>>('/auth/tenants');
+    return response.data;
+  },
+
+  /**
+   * GET /api/v1/tenants/me — obtiene el detalle completo y settings visuales del tenant activo.
+   */
   async getCurrentTenant(): Promise<ApiResponse<Tenant>> {
     const response = await api.get<ApiResponse<Tenant>>('/tenants/me');
     return response.data;
@@ -56,11 +68,11 @@ export const authService = {
   },
 
   /**
-   * El backend actual opera con JWT stateless (/auth/login, /auth/register, /auth/me).
-   * Este método queda asíncrono para conectar POST /auth/logout en caso de añadir
-   * revocación en servidor durante el Sprint 2 sin romper a los consumidores.
+   * POST /api/v1/auth/logout — valida el token en el backend y responde 200 con data: null.
+   * El interceptor de 401 excluye esta ruta para evitar recursión si el token ya venció.
    */
-  async logout(): Promise<void> {
-    return Promise.resolve();
+  async logout(): Promise<ApiResponse<null>> {
+    const response = await api.post<ApiResponse<null>>('/auth/logout');
+    return response.data;
   },
 };

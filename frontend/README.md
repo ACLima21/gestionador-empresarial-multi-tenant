@@ -39,24 +39,28 @@
 - `api.ts`: cliente Axios con interceptores que:
   - Adjuntan `Authorization: Bearer <token>` en peticiones autenticadas.
   - Adjuntan `X-Tenant-ID` únicamente como contexto de la empresa activa (la autorización y aislamiento los aplica el backend).
-  - Limpian automáticamente la sesión local si el backend responde `401 Unauthorized` en rutas protegidas.
-- `authService.ts`: conexión con los endpoints reales del backend Rust/Axum:
-  - `POST /api/v1/auth/login`
-  - `POST /api/v1/auth/register`
-  - `GET /api/v1/auth/me`
-  - `GET /api/v1/tenants/me`
-  - `GET /api/v1/tenants/branding?subdomain=`
-  - `GET /api/v1/health`
+  - Limpian automáticamente la sesión local si el backend responde `401 Unauthorized` en rutas protegidas, excluyendo `/auth/login`, `/auth/register` y `/auth/logout` para evitar recursión.
+- `authService.ts`: alineado con los endpoints vigentes del backend Rust/Axum (`backend/README.md`):
+  - `POST /api/v1/auth/login` — autenticación (incluye soporte para error `400` con lista `TenantSummary[]` cuando el usuario pertenece a varias empresas).
+  - `POST /api/v1/auth/register` — registro de empresa y primer usuario administrador.
+  - `POST /api/v1/auth/logout` — valida el token en el backend y cierra la sesión (con limpieza local garantizada; la revocación en servidor queda registrada como deuda técnica en backend).
+  - `GET /api/v1/auth/me` — obtiene el usuario autenticado en el contexto del tenant activo.
+  - `GET /api/v1/auth/tenants` — lista todas las empresas activas (`TenantMembership[]`) del usuario autenticado, indicando `current: true` para el tenant activo.
+  - `GET /api/v1/tenants/me` — obtiene el detalle completo y configuración visual (`settings`) del tenant activo.
+  - `GET /api/v1/tenants/branding?subdomain=` — obtiene branding público por subdominio.
+  - `GET /api/v1/health` — estado de salud del servicio y base de datos.
 
 ### Estado global de sesión (`src/store/authStore.ts`)
 Expone `useAuthStore` (Zustand) sincronizado con `useTenantStore` para coordinación con Frontend 2 (Paredes):
-- **Estado:** `token`, `user`, `tenant`, `isAuthenticated`, `isInitializing`, `isLoading`, `error`, `fieldErrors`, `requiresTenantSelection`, `sessionMessage`.
-- **Acciones:** `login(payload)`, `register(payload)`, `hydrateSession()`, `refreshTenant()`, `logout(reason?)`, `clearError()`, `clearSessionMessage()`.
-- Al iniciar la aplicación (`App.tsx`), `hydrateSession()` revalida cualquier token persistido contra `/auth/me` y `/tenants/me`, aplicando además los tokens visuales de branding del tenant (`--color-primary`, `--color-secondary`).
+- **Estado:** `token`, `user`, `tenant`, `tenants`, `isAuthenticated`, `isInitializing`, `isLoading`, `isLoggingOut`, `error`, `hydrationError`, `fieldErrors`, `requiresTenantSelection`, `tenantOptions`, `sessionMessage`.
+- **Acciones:** `login(payload)`, `register(payload)`, `hydrateSession()`, `fetchUserTenants()`, `refreshTenant()`, `logout(reason?, options?)`, `clearError()`, `clearSessionMessage()`.
+- **Resiliencia en hidratación de sesión:** al iniciar la aplicación (`App.tsx`), `hydrateSession()` revalida el token persistido contra `/auth/me`, `/tenants/me` y `/auth/tenants`:
+  - Ante `401 Unauthorized` o `403 Forbidden`: elimina el token y limpia la sesión local.
+  - Ante fallos de red o respuestas `5xx`: **preserva el token almacenado** y muestra la pantalla de recuperación (`SessionRecovery`) con opción de reintento sin destruir una sesión potencialmente válida.
 
 ### Protección de rutas (`src/routes/`)
 - `PublicRoute.tsx`: envuelve `/login` y `/register`; redirige al destino previo o `/dashboard` si ya existe una sesión válida.
-- `ProtectedRoute.tsx`: envuelve `/dashboard`, `/products`, `/accounts` y `/settings`; muestra `SessionLoader` mientras se valida la sesión y redirige a `/login` si no está autenticado.
+- `ProtectedRoute.tsx`: envuelve `/dashboard`, `/products`, `/accounts` y `/settings`; muestra `SessionLoader` durante la validación, `SessionRecovery` ante indisponibilidad temporal del backend con token almacenado, y redirige a `/login` si no está autenticado.
 
 ---
 
@@ -65,7 +69,7 @@ Expone `useAuthStore` (Zustand) sincronizado con `useTenantStore` para coordinac
 ```text
 src/
 ├── components/
-│   ├── feedback/    # EmptyState, SessionLoader
+│   ├── feedback/    # EmptyState, SessionLoader, SessionRecovery
 │   ├── shared/      # ResponsiveContainer
 │   └── ui/          # Button (y componentes atómicos de Frontend 2)
 ├── layouts/         # AppLayout responsive (drawer móvil < lg + ResponsiveContainer)

@@ -7,7 +7,12 @@ export interface ApiAuthBridge {
   onUnauthorized: (reason: string) => void;
 }
 
-const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register'];
+/**
+ * Rutas excluidas del disparo automático de onUnauthorized ante 401:
+ * - /auth/login y /auth/register: un 401 indica credenciales inválidas, no sesión expirada.
+ * - /auth/logout: evita recursión si el token ya expiró al cerrar sesión.
+ */
+const EXCLUDED_401_PATHS = ['/auth/login', '/auth/register', '/auth/logout'];
 
 let authBridge: ApiAuthBridge = {
   getToken: () => null,
@@ -27,11 +32,11 @@ const api = axios.create({
   },
 });
 
-function isPublicAuthRequest(url?: string): boolean {
+function isExcluded401Request(url?: string): boolean {
   if (!url) {
     return false;
   }
-  return PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
+  return EXCLUDED_401_PATHS.some((path) => url.includes(path));
 }
 
 // Interceptor de solicitud: adjunta JWT y X-Tenant-ID (únicamente como contexto de empresa)
@@ -57,7 +62,7 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const requestUrl = error.config?.url;
 
-    if (status === 401 && !isPublicAuthRequest(requestUrl) && authBridge.getToken()) {
+    if (status === 401 && !isExcluded401Request(requestUrl) && authBridge.getToken()) {
       authBridge.onUnauthorized('Tu sesión ha expirado o no es válida. Inicia sesión nuevamente.');
     }
 

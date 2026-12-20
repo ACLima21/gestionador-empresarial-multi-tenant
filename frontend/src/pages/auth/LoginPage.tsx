@@ -16,6 +16,7 @@ export function LoginPage() {
   const error = useAuthStore((state) => state.error);
   const fieldErrors = useAuthStore((state) => state.fieldErrors);
   const requiresTenantSelection = useAuthStore((state) => state.requiresTenantSelection);
+  const tenantOptions = useAuthStore((state) => state.tenantOptions);
   const sessionMessage = useAuthStore((state) => state.sessionMessage);
   const clearError = useAuthStore((state) => state.clearError);
   const clearSessionMessage = useAuthStore((state) => state.clearSessionMessage);
@@ -137,24 +138,42 @@ export function LoginPage() {
                 htmlFor="login-tenant-id"
                 className="block text-xs font-semibold text-[var(--text-main)] uppercase tracking-wider mb-1"
               >
-                ID de Empresa (Tenant)
+                Empresa (Tenant)
               </label>
               <div className="relative">
-                <Building className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
-                <input
-                  id="login-tenant-id"
-                  type="text"
-                  value={tenantId}
-                  onChange={(e) => setTenantId(e.target.value)}
-                  disabled={isLoading}
-                  className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] font-mono focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
-                  placeholder="UUID de la empresa"
-                  required
-                />
+                <Building className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3 pointer-events-none" />
+                {tenantOptions.length > 0 ? (
+                  <select
+                    id="login-tenant-id"
+                    value={tenantId}
+                    onChange={(e) => setTenantId(e.target.value)}
+                    disabled={isLoading}
+                    className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
+                    required
+                  >
+                    <option value="">Selecciona una empresa...</option>
+                    {tenantOptions.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.name} ({option.subdomain}) — {option.role}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id="login-tenant-id"
+                    type="text"
+                    value={tenantId}
+                    onChange={(e) => setTenantId(e.target.value)}
+                    disabled={isLoading}
+                    className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] font-mono focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
+                    placeholder="UUID de la empresa"
+                    required
+                  />
+                )}
               </div>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                Tu cuenta pertenece a varias empresas. Indica el identificador de la empresa con la
-                que deseas operar.
+                Tu cuenta pertenece a varias empresas. Selecciona la empresa con la que deseas
+                operar.
               </p>
             </div>
           )}

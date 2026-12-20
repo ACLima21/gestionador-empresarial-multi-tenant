@@ -177,17 +177,27 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
     } catch (err) {
       const parsed = parseApiError(err);
-      clearStoredToken();
-      syncTenantContext(null, null);
+      const isInvalidSession = parsed.isUnauthorized || parsed.isForbidden;
+
+      if (isInvalidSession) {
+        clearStoredToken();
+        syncTenantContext(null, null);
+        set({
+          token: null,
+          user: null,
+          tenant: null,
+          isAuthenticated: false,
+          isInitializing: false,
+          sessionMessage: 'Tu sesión expiró o dejó de ser válida. Inicia sesión nuevamente.',
+        });
+        return;
+      }
+
+      // Error transitorio de red o servidor (5xx): conservamos el token local
       set({
-        token: null,
-        user: null,
-        tenant: null,
-        isAuthenticated: false,
+        token: storedToken,
         isInitializing: false,
-        sessionMessage: parsed.isNetworkError
-          ? null
-          : 'Tu sesión expiró o dejó de ser válida. Inicia sesión nuevamente.',
+        error: parsed.message,
       });
     }
   },
@@ -211,6 +221,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async (reason) => {
     try {
       await authService.logout();
+    } catch {
+      // Incluso si el endpoint falla o no está disponible, se limpia la sesión local
     } finally {
       clearStoredToken();
       syncTenantContext(null, null);

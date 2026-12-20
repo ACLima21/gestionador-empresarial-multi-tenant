@@ -1,3 +1,4 @@
+import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authService } from '../services/authService';
 import type { AuthResponseData, Tenant, User } from '../types';
@@ -48,6 +49,24 @@ const MOCK_AUTH_DATA: AuthResponseData = {
   user: MOCK_USER,
   tenant: MOCK_TENANT,
 };
+
+function createHttpError(status: number, message: string): AxiosError {
+  const headers = new AxiosHeaders();
+  const config = { headers, url: '/auth/me' };
+
+  return new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, undefined, {
+    status,
+    statusText: 'Error',
+    headers,
+    config,
+    data: {
+      status: 'error',
+      code: status,
+      message,
+      data: null,
+    },
+  });
+}
 
 describe('useAuthStore', () => {
   beforeEach(() => {
@@ -131,10 +150,14 @@ describe('useAuthStore', () => {
     expect(useAuthStore.getState().tenant).toEqual(MOCK_TENANT);
   });
 
-  it('limpia la sesión si el backend rechaza el token durante hydrateSession', async () => {
+  it('limpia la sesión si el backend responde 401 durante hydrateSession', async () => {
     setStoredToken('invalid.jwt.token');
-    vi.mocked(authService.getCurrentUser).mockRejectedValueOnce(new Error('Unauthorized'));
-    vi.mocked(authService.getCurrentTenant).mockRejectedValueOnce(new Error('Unauthorized'));
+    vi.mocked(authService.getCurrentUser).mockRejectedValueOnce(
+      createHttpError(401, 'Token inválido o expirado'),
+    );
+    vi.mocked(authService.getCurrentTenant).mockRejectedValueOnce(
+      createHttpError(401, 'Token inválido o expirado'),
+    );
 
     await useAuthStore.getState().hydrateSession();
 
@@ -142,5 +165,19 @@ describe('useAuthStore', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().isInitializing).toBe(false);
     expect(useAuthStore.getState().sessionMessage).toContain('expiró');
+  });
+
+  it('conserva el token ante error de red o fallo transitorio durante hydrateSession', async () => {
+    setStoredToken('persisted.jwt.token');
+    const networkError = new AxiosError('Network Error', 'ERR_NETWORK');
+    vi.mocked(authService.getCurrentUser).mockRejectedValueOnce(networkError);
+    vi.mocked(authService.getCurrentTenant).mockRejectedValueOnce(networkError);
+
+    await useAuthStore.getState().hydrateSession();
+
+    expect(getStoredToken()).toBe('persisted.jwt.token');
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().isInitializing).toBe(false);
+    expect(useAuthStore.getState().error).toContain('No se pudo conectar con el servidor');
   });
 });

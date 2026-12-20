@@ -62,6 +62,8 @@ export function parseApiError(error: unknown): ParsedApiError {
         }
       }
 
+      const hasTenantFieldError = Boolean(fieldErrors.tenantId);
+
       return {
         message: responseData.message,
         code: responseData.code,
@@ -70,8 +72,7 @@ export function parseApiError(error: unknown): ParsedApiError {
         isUnauthorized: status === 401,
         isForbidden: status === 403,
         isNetworkError: false,
-        requiresTenantSelection:
-          status === 400 && responseData.message.toLowerCase().includes('tenantid'),
+        requiresTenantSelection: status === 400 && hasTenantFieldError,
       };
     }
 

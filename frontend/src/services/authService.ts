@@ -55,12 +55,7 @@ export const authService = {
     return response.data;
   },
 
-  /**
-   * El backend actual opera con JWT stateless (/auth/login, /auth/register, /auth/me).
-   * Este método queda asíncrono para conectar POST /auth/logout en caso de añadir
-   * revocación en servidor durante el Sprint 2 sin romper a los consumidores.
-   */
   async logout(): Promise<void> {
-    return Promise.resolve();
+    await api.post('/auth/logout');
   },
 };

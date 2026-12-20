@@ -67,17 +67,18 @@ describe('parseApiError', () => {
     expect(forbidden.message).toBe('No tienes acceso a este tenant');
   });
 
-  it('detecta cuando el usuario pertenece a varias empresas y requiere tenantId', () => {
+  it('detecta cuando se requiere tenantId mediante error estructurado por campo', () => {
     const parsed = parseApiError(
       createAxiosError(400, {
         status: 'error',
         code: 400,
-        message: 'Perteneces a varias empresas: indica tenantId',
-        data: null,
+        message: 'Hay campos que requieren corrección',
+        data: [{ field: 'tenantId', message: 'Debes seleccionar una empresa.' }],
       }),
     );
 
     expect(parsed.requiresTenantSelection).toBe(true);
+    expect(parsed.fieldErrors.tenantId).toBe('Debes seleccionar una empresa.');
   });
 
   it('devuelve un mensaje amigable ante error de red', () => {

@@ -34,8 +34,14 @@ function isPublicAuthRequest(url?: string): boolean {
   return PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
 }
 
-// Interceptor de solicitud: adjunta JWT y X-Tenant-ID (únicamente como contexto de empresa)
+// Interceptor de solicitud: adjunta JWT y X-Tenant-ID únicamente en rutas protegidas
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  if (isPublicAuthRequest(config.url)) {
+    config.headers.delete('Authorization');
+    config.headers.delete('X-Tenant-ID');
+    return config;
+  }
+
   const token = authBridge.getToken();
   const tenantId = authBridge.getTenantId();
 

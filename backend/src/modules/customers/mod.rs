@@ -10,6 +10,8 @@ pub fn routes() -> Router<AppState> {
         .route("/", get(handlers::list).post(handlers::create))
         .route(
             "/{id}",
-            get(handlers::get_one).patch(handlers::update).delete(handlers::remove),
+            get(handlers::get_one)
+                .patch(handlers::update)
+                .delete(handlers::remove),
         )
 }

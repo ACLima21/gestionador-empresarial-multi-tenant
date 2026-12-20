@@ -1,27 +1,33 @@
 use super::{models::*, service};
 use crate::{
     middleware::auth::{Role, TenantCtx},
-    response::{created, ok, ApiJson, ApiResult, Page},
+    response::{created, ok, ApiJson, ApiPath, ApiQuery, ApiResult, Page},
     state::AppState,
 };
-use axum::extract::{Path, Query, State};
+use axum::extract::State;
 use serde_json::Value;
 use uuid::Uuid;
 
 pub async fn list(
     State(s): State<AppState>,
     ctx: TenantCtx,
-    Query(q): Query<ListQuery>,
+    ApiQuery(q): ApiQuery<ListQuery>,
 ) -> ApiResult<Page<Customer>> {
-    ok(service::list(&s.db, ctx.tenant_id, q).await?, "Clientes obtenidos")
+    ok(
+        service::list(&s.db, ctx.tenant_id, q).await?,
+        "Clientes obtenidos",
+    )
 }
 
 pub async fn get_one(
     State(s): State<AppState>,
     ctx: TenantCtx,
-    Path(id): Path<Uuid>,
+    ApiPath(id): ApiPath<Uuid>,
 ) -> ApiResult<Customer> {
-    ok(service::get(&s.db, ctx.tenant_id, id).await?, "Cliente obtenido")
+    ok(
+        service::get(&s.db, ctx.tenant_id, id).await?,
+        "Cliente obtenido",
+    )
 }
 
 pub async fn create(
@@ -29,22 +35,28 @@ pub async fn create(
     ctx: TenantCtx,
     ApiJson(i): ApiJson<CustomerInput>,
 ) -> ApiResult<Customer> {
-    created(service::create(&s.db, ctx.tenant_id, i).await?, "Cliente creado")
+    created(
+        service::create(&s.db, ctx.tenant_id, i).await?,
+        "Cliente creado",
+    )
 }
 
 pub async fn update(
     State(s): State<AppState>,
     ctx: TenantCtx,
-    Path(id): Path<Uuid>,
+    ApiPath(id): ApiPath<Uuid>,
     ApiJson(i): ApiJson<CustomerInput>,
 ) -> ApiResult<Customer> {
-    ok(service::update(&s.db, ctx.tenant_id, id, i).await?, "Cliente actualizado")
+    ok(
+        service::update(&s.db, ctx.tenant_id, id, i).await?,
+        "Cliente actualizado",
+    )
 }
 
 pub async fn remove(
     State(s): State<AppState>,
     ctx: TenantCtx,
-    Path(id): Path<Uuid>,
+    ApiPath(id): ApiPath<Uuid>,
 ) -> ApiResult<Value> {
     ctx.require(&[Role::Admin, Role::Manager])?;
     service::remove(&s.db, ctx.tenant_id, id).await?;

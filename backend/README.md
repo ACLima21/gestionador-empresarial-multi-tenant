@@ -1,11 +1,11 @@
 # pita-backend
 
-Backend en Rust del Gestionador Empresarial Multi-Tenant. Sprint 1.
+Backend en Rust del Gestionador Empresarial Multi-Tenant. Sprint 2.
 
 ## Requisitos
 
 - Rust 1.85 o superior → https://rustup.rs
-- PostgreSQL 16 (local o vía `cedeno-db/`)
+- PostgreSQL 16 (local)
 
 ## Correr
 
@@ -22,6 +22,13 @@ cargo test
 cargo clippy -- -D warnings
 ```
 
+> **Requisitos para `cargo test`:**
+> Los tests de integración (`tests/api.rs`) usan `sqlx::test`, que crea una base temporal por cada test.
+> Necesitas:
+> - `DATABASE_URL` apuntando a un PostgreSQL 16 accesible (ej. `postgres://gestionador:gestionador@127.0.0.1:5432/gestionador`).
+> - El usuario de BD debe tener el privilegio `CREATEDB` (`ALTER ROLE gestionador CREATEDB;`).
+> - `JWT_SECRET` con al menos 32 caracteres y distinto del valor de `.env.example`.
+
 ## Endpoints bajo /api/v1
 
 | Método | Ruta | Acceso |
@@ -30,6 +37,8 @@ cargo clippy -- -D warnings
 | POST | /auth/register | Público |
 | POST | /auth/login | Público |
 | GET | /auth/me | Autenticado |
+| POST | /auth/logout | Autenticado |
+| GET | /auth/tenants | Autenticado |
 | GET | /tenants/branding?subdomain= | Público |
 | GET | /tenants/me | Autenticado |
 | PATCH | /tenants/me | Admin |
@@ -48,12 +57,30 @@ cargo clippy -- -D warnings
 | PATCH | /products/{id} | Admin, Manager |
 | DELETE | /products/{id} | Admin, Manager |
 
+## Notas sobre endpoints
+
+**`POST /auth/logout`** — Cierra la sesión en el cliente descartando el token.
+El JWT **no se revoca en el servidor**: seguirá siendo válido hasta su expiración (`JWT_TTL_HOURS`).
+La revocación real queda pendiente como deuda técnica (requiere migración de BD).
+
+**`GET /tenants/branding`** — Requiere el parámetro `?subdomain=<valor>`. Sin él responde 400.
+
+**`DELETE` en cualquier recurso** — Responde HTTP 200 con `data: null` si la operación tiene éxito.
+
+## Scripts
+
+**`scripts/smoke-test.ps1`** — Requiere PowerShell 5.1 o superior.
+Ejecutar con:
+```powershell
+.\scripts\smoke-test.ps1 -BaseUrl "http://localhost:8080/api/v1"
+```
+
 ## Variables de entorno
 
 | Variable | Descripción | Default |
 |----------|-------------|---------|
 | DATABASE_URL | Cadena de conexión PostgreSQL | — (requerida) |
-| JWT_SECRET | Secreto JWT (mín. 32 chars) | — (requerida) |
+| JWT_SECRET | Secreto JWT (mín. 32 chars; no puede ser el valor de `.env.example`) | — (requerida) |
 | JWT_TTL_HOURS | Duración del token en horas | 8 |
 | PORT | Puerto del servidor | 8080 |
 | CORS_ORIGINS | Orígenes permitidos (separados por coma) | http://localhost:5173 |

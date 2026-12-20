@@ -12,13 +12,26 @@ pub struct FieldError {
     pub message: String,
 }
 
+/// Resumen de empresa devuelto en el error 400 de login multi-empresa.
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct TenantSummary {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub subdomain: String,
+    pub role: String,
+}
+
 #[derive(Debug)]
 pub enum AppError {
     Validation(Vec<FieldError>),
     BadRequest(String),
+    /// Login con varias empresas y sin tenantId: 400 con lista de opciones en data.
+    TenantSelectionRequired(Vec<TenantSummary>),
     Unauthorized(String),
     Forbidden(String),
     NotFound(String),
+    MethodNotAllowed,
     Conflict(String),
     Internal(String),
 }
@@ -31,10 +44,20 @@ impl IntoResponse for AppError {
                 "Hay campos que requieren corrección".into(),
                 json!(errs),
             ),
+            AppError::TenantSelectionRequired(list) => (
+                StatusCode::BAD_REQUEST,
+                "Perteneces a varias empresas: indica tenantId".into(),
+                json!(list),
+            ),
             AppError::BadRequest(m) => (StatusCode::BAD_REQUEST, m, Value::Null),
             AppError::Unauthorized(m) => (StatusCode::UNAUTHORIZED, m, Value::Null),
             AppError::Forbidden(m) => (StatusCode::FORBIDDEN, m, Value::Null),
             AppError::NotFound(m) => (StatusCode::NOT_FOUND, m, Value::Null),
+            AppError::MethodNotAllowed => (
+                StatusCode::METHOD_NOT_ALLOWED,
+                "Método no permitido".into(),
+                Value::Null,
+            ),
             AppError::Conflict(m) => (StatusCode::CONFLICT, m, Value::Null),
             AppError::Internal(m) => {
                 tracing::error!("error interno: {m}");
@@ -83,7 +106,10 @@ impl Validator {
 
     pub fn check(&mut self, ok: bool, field: &str, message: &str) -> &mut Self {
         if !ok {
-            self.0.push(FieldError { field: field.into(), message: message.into() });
+            self.0.push(FieldError {
+                field: field.into(),
+                message: message.into(),
+            });
         }
         self
     }

@@ -39,10 +39,11 @@ describe('parseApiError', () => {
       email: 'El formato del correo no es válido',
       password: 'La contraseña debe tener entre 8 y 128 caracteres',
     });
-    expect(parsed.isUnauthorized).toBe(false);
+    expect(parsed.isAuthError).toBe(false);
+    expect(parsed.isServerError).toBe(false);
   });
 
-  it('detecta errores 401 Unauthorized y 403 Forbidden', () => {
+  it('detecta errores 401 Unauthorized y 403 Forbidden como errores de autenticación/autorización', () => {
     const unauthorized = parseApiError(
       createAxiosError(401, {
         status: 'error',
@@ -62,28 +63,64 @@ describe('parseApiError', () => {
     );
 
     expect(unauthorized.isUnauthorized).toBe(true);
+    expect(unauthorized.isAuthError).toBe(true);
+    expect(unauthorized.isServerError).toBe(false);
     expect(unauthorized.message).toBe('Credenciales inválidas');
     expect(forbidden.isForbidden).toBe(true);
+    expect(forbidden.isAuthError).toBe(true);
     expect(forbidden.message).toBe('No tienes acceso a este tenant');
   });
 
-  it('detecta cuando el usuario pertenece a varias empresas y requiere tenantId', () => {
+  it('diferencia errores 5xx del servidor respecto a errores de autenticación', () => {
+    const serverError = parseApiError(
+      createAxiosError(503, {
+        status: 'error',
+        code: 503,
+        message: 'Servicio temporalmente no disponible',
+        data: null,
+      }),
+    );
+
+    expect(serverError.code).toBe(503);
+    expect(serverError.isServerError).toBe(true);
+    expect(serverError.isAuthError).toBe(false);
+    expect(serverError.isNetworkError).toBe(false);
+  });
+
+  it('detecta cuando el usuario pertenece a varias empresas y extrae tenantOptions', () => {
     const parsed = parseApiError(
       createAxiosError(400, {
         status: 'error',
         code: 400,
         message: 'Perteneces a varias empresas: indica tenantId',
-        data: null,
+        data: [
+          {
+            id: '11111111-1111-1111-1111-111111111111',
+            name: 'Empresa Uno',
+            subdomain: 'uno',
+            role: 'admin',
+          },
+          {
+            id: '22222222-2222-2222-2222-222222222222',
+            name: 'Empresa Dos',
+            subdomain: 'dos',
+            role: 'operator',
+          },
+        ],
       }),
     );
 
     expect(parsed.requiresTenantSelection).toBe(true);
+    expect(parsed.tenantOptions).toHaveLength(2);
+    expect(parsed.tenantOptions[0].subdomain).toBe('uno');
   });
 
   it('devuelve un mensaje amigable ante error de red', () => {
     const parsed = parseApiError(createAxiosError());
 
     expect(parsed.isNetworkError).toBe(true);
+    expect(parsed.isAuthError).toBe(false);
+    expect(parsed.isServerError).toBe(false);
     expect(parsed.code).toBeNull();
     expect(parsed.message).toContain('No se pudo conectar con el servidor');
   });

@@ -15,7 +15,7 @@ Empresa registrada en la plataforma.
 | ---------- | ----------- | -------------------------------------- |
 | id         | UUID PK     | Generado automáticamente               |
 | name       | TEXT        | Nombre de la empresa                   |
-| subdomain  | TEXT UNIQUE | Subdominio (3-30 chars, minúsculas)    |
+| subdomain  | TEXT NOT NULL UNIQUE | El backend valida formato ASCII de 3-30 caracteres; PostgreSQL impone que no sea nulo y la unicidad global |
 | plan       | TEXT        | basic / pro / enterprise               |
 | status     | TEXT        | active / suspended                     |
 | settings   | JSONB       | Branding, locale, moneda, zona horaria |

@@ -3,6 +3,14 @@ name = "gestionador-backend"
 version = "0.1.0"
 edition = "2021"
 
+[lib]
+name = "gestionador_backend"
+path = "src/lib.rs"
+
+[[bin]]
+name = "gestionador-backend"
+path = "src/main.rs"
+
 [dependencies]
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
@@ -18,3 +26,7 @@ argon2 = "0.5"
 dotenvy = "0.15"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

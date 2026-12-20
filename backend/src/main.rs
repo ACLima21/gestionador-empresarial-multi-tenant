@@ -1,12 +1,4 @@
-mod config;
-mod db;
-mod errors;
-mod middleware;
-mod modules;
-mod response;
-mod routes;
-mod state;
-
+use gestionador_backend::{config, db, routes, state};
 use std::net::SocketAddr;
 use tracing_subscriber::EnvFilter;
 

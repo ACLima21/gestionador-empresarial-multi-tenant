@@ -225,6 +225,47 @@ $r = Invoke-Api PATCH "/tenants/me" -Headers @{ Authorization = ("Bearer " + $to
 Record-Result "PATCH /tenants/me color invalido -> 400" 400 $r.Status
 
 Write-Host ""
+Write-Host "--- SPRINT 2: NUEVOS CASOS ---" -ForegroundColor Cyan
+
+# Logout con token (200)
+$r = Invoke-Api POST "/auth/logout" -Headers @{ Authorization = ("Bearer " + $tokenA) }
+Record-Result "Logout con token -> 200" 200 $r.Status
+
+# Logout sin token (401)
+$r = Invoke-Api POST "/auth/logout"
+Record-Result "Logout sin token -> 401" 401 $r.Status
+
+# GET /auth/tenants con token (200, lista con current)
+$r = Invoke-Api GET "/auth/tenants" -Headers @{ Authorization = ("Bearer " + $tokenA) }
+Record-Result "GET /auth/tenants -> 200" 200 $r.Status
+$tenantsList = Get-BodyValue $r.Body @("data")
+$tenantsCount = if ($null -ne $tenantsList) { @($tenantsList).Count } else { 0 }
+if ($tenantsCount -ge 1) {
+    Record-Result "GET /auth/tenants devuelve al menos 1 empresa" 200 200 ("(count=" + $tenantsCount + ")")
+} else {
+    Record-Result "GET /auth/tenants devuelve al menos 1 empresa" 200 999 "(FALLO: count=0)"
+}
+
+# GET /auth/tenants sin token (401)
+$r = Invoke-Api GET "/auth/tenants"
+Record-Result "GET /auth/tenants sin token -> 401" 401 $r.Status
+
+# GET /products/not-a-uuid -> 400 JSON con status = "error"
+$r = Invoke-Api GET "/products/not-a-uuid" -Headers @{ Authorization = ("Bearer " + $tokenA) }
+Record-Result "GET /products/not-a-uuid -> 400 JSON" 400 $r.Status
+$errStatus = ""
+try { $errStatus = $r.Body.status } catch {}
+if ($errStatus -eq "error") {
+    Record-Result "ID invalido: body tiene status=error" 400 400 "(status=error)"
+} else {
+    Record-Result "ID invalido: body tiene status=error" 400 999 ("FALLO: status fue '" + $errStatus + "'")
+}
+
+# GET /products?page=abc -> 400 JSON
+$r = Invoke-Api GET "/products?page=abc" -Headers @{ Authorization = ("Bearer " + $tokenA) }
+Record-Result "GET /products?page=abc -> 400 JSON" 400 $r.Status
+
+Write-Host ""
 Write-Host "=== TABLA DE RESULTADOS ===" -ForegroundColor Cyan
 $passCount = ($results | Where-Object { $_.Status -eq "PASS" }).Count
 $failCount = ($results | Where-Object { $_.Status -eq "FAIL" }).Count

@@ -25,6 +25,7 @@ pub struct ListQuery {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProductInput {
     pub sku: Option<String>,
     pub name: Option<String>,

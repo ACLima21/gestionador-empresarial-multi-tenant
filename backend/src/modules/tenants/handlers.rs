@@ -2,13 +2,16 @@ use super::{models::*, service};
 use crate::{
     errors::{AppError, Validator},
     middleware::auth::{Role, TenantCtx},
-    response::{ok, ApiJson, ApiResult},
+    response::{ok, ApiJson, ApiQuery, ApiResult},
     state::AppState,
 };
-use axum::extract::{Query, State};
+use axum::extract::State;
 
 pub async fn get_me(State(s): State<AppState>, ctx: TenantCtx) -> ApiResult<TenantDto> {
-    ok(service::get_by_id(&s.db, ctx.tenant_id).await?, "Empresa obtenida")
+    ok(
+        service::get_by_id(&s.db, ctx.tenant_id).await?,
+        "Empresa obtenida",
+    )
 }
 
 pub async fn update_me(
@@ -29,15 +32,21 @@ pub async fn update_me(
     if let Some(settings) = &req.settings {
         settings.validate()?;
     }
-    ok(service::update(&s.db, ctx.tenant_id, req).await?, "Empresa actualizada")
+    ok(
+        service::update(&s.db, ctx.tenant_id, req).await?,
+        "Empresa actualizada",
+    )
 }
 
 pub async fn get_branding(
     State(s): State<AppState>,
-    Query(q): Query<BrandingQuery>,
+    ApiQuery(q): ApiQuery<BrandingQuery>,
 ) -> ApiResult<PublicBranding> {
     if q.subdomain.trim().is_empty() {
         return Err(AppError::BadRequest("Indica el subdominio".into()));
     }
-    ok(service::public_branding(&s.db, &q.subdomain).await?, "Configuración visual obtenida")
+    ok(
+        service::public_branding(&s.db, &q.subdomain).await?,
+        "Configuración visual obtenida",
+    )
 }

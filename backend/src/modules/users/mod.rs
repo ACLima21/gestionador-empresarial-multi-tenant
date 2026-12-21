@@ -11,5 +11,8 @@ use axum::{
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/", get(handlers::list).post(handlers::create))
-        .route("/{id}", patch(handlers::change_role).delete(handlers::remove))
+        .route(
+            "/{id}",
+            patch(handlers::change_role).delete(handlers::remove),
+        )
 }

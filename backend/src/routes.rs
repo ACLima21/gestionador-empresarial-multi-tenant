@@ -5,11 +5,14 @@ use crate::{
     state::AppState,
 };
 use axum::{
+    body::Body,
     extract::State,
     http::{
         header::{AUTHORIZATION, CONTENT_TYPE},
-        HeaderName, Method,
+        HeaderName, Method, Request, StatusCode,
     },
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
     routing::get,
     Router,
 };
@@ -18,6 +21,15 @@ use tower_http::{
     cors::{AllowOrigin, CorsLayer},
     trace::TraceLayer,
 };
+
+/// Intercepta respuestas 405 de Axum y las reemplaza con el contrato JSON de error.
+async fn handle_405(req: Request<Body>, next: Next) -> Response {
+    let resp = next.run(req).await;
+    if resp.status() == StatusCode::METHOD_NOT_ALLOWED {
+        return AppError::MethodNotAllowed.into_response();
+    }
+    resp
+}
 
 pub fn build_router(state: AppState) -> Router {
     let origins = state
@@ -53,6 +65,7 @@ pub fn build_router(state: AppState) -> Router {
     Router::new()
         .nest("/api/v1", api)
         .fallback(|| async { AppError::NotFound("Ruta no encontrada".into()) })
+        .layer(middleware::from_fn(handle_405))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)
@@ -60,5 +73,8 @@ pub fn build_router(state: AppState) -> Router {
 
 async fn health(State(state): State<AppState>) -> ApiResult<Value> {
     sqlx::query("SELECT 1").execute(&state.db).await?;
-    ok(json!({ "service": "up", "database": "up" }), "Servicio operativo")
+    ok(
+        json!({ "service": "up", "database": "up" }),
+        "Servicio operativo",
+    )
 }

@@ -40,7 +40,12 @@ pub fn issue_token(
 ) -> Result<(String, i64), AppError> {
     let now = chrono::Utc::now().timestamp();
     let ttl = cfg.jwt_ttl_hours * 3600;
-    let claims = Claims { sub: user_id, tenant_id, iat: now, exp: now + ttl };
+    let claims = Claims {
+        sub: user_id,
+        tenant_id,
+        iat: now,
+        exp: now + ttl,
+    };
     let token = encode(
         &Header::default(),
         &claims,
@@ -131,7 +136,11 @@ impl FromRequestParts<AppState> for TenantCtx {
         let role =
             Role::parse(&role).ok_or_else(|| AppError::Internal("rol desconocido en BD".into()))?;
 
-        Ok(TenantCtx { user_id: claims.sub, tenant_id: claims.tenant_id, role })
+        Ok(TenantCtx {
+            user_id: claims.sub,
+            tenant_id: claims.tenant_id,
+            role,
+        })
     }
 }
 

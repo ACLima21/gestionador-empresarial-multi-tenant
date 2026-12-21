@@ -12,23 +12,18 @@ fn not_found() -> AppError {
     AppError::NotFound("Producto no encontrado".into())
 }
 
-pub async fn list(
-    db: &PgPool,
-    tenant_id: Uuid,
-    q: ListQuery,
-) -> Result<Page<Product>, AppError> {
+pub async fn list(db: &PgPool, tenant_id: Uuid, q: ListQuery) -> Result<Page<Product>, AppError> {
     let (page, per_page, offset) = paginate(q.page, q.per_page);
     let term = q.q.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let filter = "tenant_id = $1
         AND ($2::text IS NULL OR name ILIKE '%' || $2 || '%' OR sku ILIKE '%' || $2 || '%')
         AND ($3::text IS NULL OR category = $3)";
-    let total: i64 =
-        sqlx::query_scalar(&format!("SELECT COUNT(*) FROM products WHERE {filter}"))
-            .bind(tenant_id)
-            .bind(&term)
-            .bind(&q.category)
-            .fetch_one(db)
-            .await?;
+    let total: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM products WHERE {filter}"))
+        .bind(tenant_id)
+        .bind(&term)
+        .bind(&q.category)
+        .fetch_one(db)
+        .await?;
     let items = sqlx::query_as::<_, Product>(&format!(
         "SELECT {COLS} FROM products WHERE {filter} ORDER BY name LIMIT $4 OFFSET $5"
     ))
@@ -39,7 +34,12 @@ pub async fn list(
     .bind(offset)
     .fetch_all(db)
     .await?;
-    Ok(Page { items, page, per_page, total })
+    Ok(Page {
+        items,
+        page,
+        per_page,
+        total,
+    })
 }
 
 pub async fn get(db: &PgPool, tenant_id: Uuid, id: Uuid) -> Result<Product, AppError> {

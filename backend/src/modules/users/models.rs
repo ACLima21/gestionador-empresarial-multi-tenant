@@ -18,6 +18,7 @@ pub struct CreateUserRequest {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChangeRoleRequest {
     pub role: String,
 }
@@ -39,7 +40,11 @@ impl CreateUserRequest {
             "fullName",
             "El nombre es obligatorio (máx. 120 caracteres)",
         )
-        .check(valid_role(&self.role), "role", "Rol inválido: admin, manager u operator");
+        .check(
+            valid_role(&self.role),
+            "role",
+            "Rol inválido: admin, manager u operator",
+        );
         validate_password(&mut v, &self.password);
         v.finish()
     }

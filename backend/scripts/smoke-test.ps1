@@ -46,6 +46,21 @@ function Invoke-Api {
             } catch {}
             return @{ Status = $code; Body = $parsed }
         }
+        # Compatibilidad con PowerShell 7+ (HttpResponseException / HttpResponseMessage)
+        if ($null -ne $ex.Response -and $null -ne $ex.Response.StatusCode) {
+            $code = [int]$ex.Response.StatusCode
+            $rawBody = $null
+            if ($null -ne $_.ErrorDetails -and -not [string]::IsNullOrWhiteSpace($_.ErrorDetails.Message)) {
+                $rawBody = $_.ErrorDetails.Message
+            } elseif ($null -ne $ex.Response.Content) {
+                try { $rawBody = $ex.Response.Content.ReadAsStringAsync().GetAwaiter().GetResult() } catch {}
+            }
+            $parsed = $null
+            if ($rawBody) {
+                try { $parsed = $rawBody | ConvertFrom-Json } catch {}
+            }
+            return @{ Status = $code; Body = $parsed }
+        }
         if ($null -ne $ex.StatusCode) { return @{ Status = [int]$ex.StatusCode; Body = $null } }
         Write-Host ("  [ERR] Network error on {0} {1}: {2}" -f $Method, $Path, $ex.Message) -ForegroundColor Magenta
         return @{ Status = 0; Body = $null }

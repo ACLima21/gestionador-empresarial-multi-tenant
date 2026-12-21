@@ -4,7 +4,7 @@ Backend en Rust del Gestionador Empresarial Multi-Tenant. Sprint 2.
 
 ## Requisitos
 
-- Rust 1.85 o superior → https://rustup.rs
+- Rust 1.89 o superior (declarado en `Cargo.toml` como `rust-version = "1.89"`) → https://rustup.rs
 - PostgreSQL 16 (local)
 
 ## Correr
@@ -69,7 +69,7 @@ La revocación real queda pendiente como deuda técnica (requiere migración de 
 
 ## Scripts
 
-**`scripts/smoke-test.ps1`** — Requiere PowerShell 5.1 o superior.
+**`scripts/smoke-test.ps1`** — Compatible con Windows PowerShell 5.1 y PowerShell 7+.
 Ejecutar con:
 ```powershell
 .\scripts\smoke-test.ps1 -BaseUrl "http://localhost:8080/api/v1"

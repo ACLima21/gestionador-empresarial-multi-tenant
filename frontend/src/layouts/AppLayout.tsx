@@ -10,23 +10,33 @@ import {
   Package,
   Settings,
   ShieldCheck,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import { ResponsiveContainer } from '../components/shared/ResponsiveContainer';
 import { Button } from '../components/ui/Button';
 import { useAuthStore } from '../store/authStore';
+import type { UserRole } from '../types';
 
 export interface AppLayoutProps {
   children?: ReactNode;
 }
 
-const NAV_ITEMS = [
+interface NavItem {
+  label: string;
+  path: string;
+  icon: typeof LayoutDashboard;
+  allowedRoles?: UserRole[];
+}
+
+const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+  { label: 'Clientes', path: '/customers', icon: UserCheck },
   { label: 'Productos', path: '/products', icon: Package },
-  { label: 'Cuentas / Sedes', path: '/accounts', icon: Users },
+  { label: 'Usuarios y Roles', path: '/users', icon: Users, allowedRoles: ['admin', 'manager'] },
   { label: 'Configuración', path: '/settings', icon: Settings },
-] as const;
+];
 
 export function AppLayout({ children }: AppLayoutProps) {
   const location = useLocation();
@@ -34,8 +44,13 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const tenant = useAuthStore((state) => state.tenant);
+  const tenants = useAuthStore((state) => state.tenants);
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => !item.allowedRoles || (user && item.allowedRoles.includes(user.role)),
+  );
 
   const handleLogout = async () => {
     await logout();
@@ -89,9 +104,16 @@ export function AppLayout({ children }: AppLayoutProps) {
 
             {/* Empresa activa */}
             <div className="mt-4 p-3 bg-[var(--bg-muted)] rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
-              <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] mb-1">
-                <Building className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
-                <span>Empresa Activa</span>
+              <div className="flex items-center justify-between gap-1.5 text-xs text-[var(--text-muted)] mb-1">
+                <span className="inline-flex items-center gap-1.5">
+                  <Building className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
+                  <span>Empresa Activa</span>
+                </span>
+                {tenants.length > 1 && (
+                  <span className="font-mono text-[10px] text-[var(--color-primary)]">
+                    {tenants.length} emp.
+                  </span>
+                )}
               </div>
               <p className="font-semibold text-sm text-[var(--text-main)] truncate">
                 {tenant?.name ?? 'Sin empresa'}
@@ -107,7 +129,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
           {/* Enlaces de navegación */}
           <nav className="p-3 space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
               return (

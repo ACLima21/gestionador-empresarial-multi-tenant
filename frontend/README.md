@@ -60,7 +60,14 @@ Expone `useAuthStore` (Zustand) sincronizado con `useTenantStore` para coordinac
 
 ### Protección de rutas (`src/routes/`)
 - `PublicRoute.tsx`: envuelve `/login` y `/register`; redirige al destino previo o `/dashboard` si ya existe una sesión válida.
-- `ProtectedRoute.tsx`: envuelve `/dashboard`, `/products`, `/accounts` y `/settings`; muestra `SessionLoader` durante la validación, `SessionRecovery` ante indisponibilidad temporal del backend con token almacenado, y redirige a `/login` si no está autenticado.
+- `ProtectedRoute.tsx`: envuelve `/dashboard`, `/customers`, `/products`, `/users` (restringido a `admin` y `manager`) y `/settings`; muestra `SessionLoader` durante la validación, `SessionRecovery` ante indisponibilidad temporal del backend con token almacenado, y redirige a `/login` si no está autenticado.
+
+## Módulos Core del MVP (Fase 3)
+- **Dashboard (`/dashboard`):** métricas reales de clientes, productos, equipo, stock crítico (`<= 5`), estado `/health` y empresas activas (`/auth/tenants`).
+- **Clientes (`/customers`):** CRUD completo paginado y con búsqueda (`/api/v1/customers`), soporte `Nullable<T>` en edición y eliminación restringida a `admin`/`manager`.
+- **Productos (`/products`):** CRUD completo paginado con filtro por texto y categoría (`/api/v1/products`), indicadores de stock y escritura restringida a `admin`/`manager`.
+- **Usuarios y Roles (`/users`):** listado para `admin`/`manager` y creación, cambio de rol y remoción exclusiva de `admin` (`/api/v1/users`), protegiendo la sesión propia.
+- **Configuración (`/settings`):** edición de nombre comercial, branding dinámico (`primaryColor`, `secondaryColor`, `logoUrl`) y parámetros regionales vía `PATCH /api/v1/tenants/me` (solo `admin`).
 
 ---
 

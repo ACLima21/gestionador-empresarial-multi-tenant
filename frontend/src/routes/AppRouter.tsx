@@ -1,12 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
-import { AccountsPage } from '../pages/accounts/AccountsPage';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
+import { CustomersPage } from '../pages/customers/CustomersPage';
 import { DashboardOverviewPage } from '../pages/dashboard/DashboardOverviewPage';
 import { NotFoundPage } from '../pages/error/NotFoundPage';
 import { ProductsListPage } from '../pages/products/ProductsListPage';
 import { TenantSettingsPage } from '../pages/settings/TenantSettingsPage';
+import { UsersPage } from '../pages/users/UsersPage';
 import { ProtectedRoute } from './ProtectedRoute';
 import { PublicRoute } from './PublicRoute';
 
@@ -24,9 +25,15 @@ export function AppRouter() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<DashboardOverviewPage />} />
+            <Route path="/customers" element={<CustomersPage />} />
             <Route path="/products" element={<ProductsListPage />} />
-            <Route path="/accounts" element={<AccountsPage />} />
             <Route path="/settings" element={<TenantSettingsPage />} />
+            <Route path="/accounts" element={<Navigate to="/users" replace />} />
+
+            {/* Gestión de usuarios restringida a Admin y Manager */}
+            <Route element={<ProtectedRoute allowedRoles={['admin', 'manager']} />}>
+              <Route path="/users" element={<UsersPage />} />
+            </Route>
           </Route>
         </Route>
 

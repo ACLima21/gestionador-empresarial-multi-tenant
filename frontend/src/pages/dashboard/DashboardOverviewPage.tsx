@@ -5,10 +5,10 @@ import {
   ArrowRight,
   Building2,
   CheckCircle2,
+  DollarSign,
   Package,
   RefreshCw,
   UserCheck,
-  Users,
 } from 'lucide-react';
 import { Alert } from '../../components/feedback/Alert';
 import { Badge } from '../../components/ui/Badge';
@@ -16,7 +16,7 @@ import { Button } from '../../components/ui/Button';
 import { authService } from '../../services/authService';
 import { customersService } from '../../services/customersService';
 import { productsService } from '../../services/productsService';
-import { usersService } from '../../services/usersService';
+import { salesService } from '../../services/salesService';
 import { useAuthStore } from '../../store/authStore';
 import type { Product } from '../../types';
 import { parseApiError } from '../../utils/apiError';
@@ -24,7 +24,8 @@ import { parseApiError } from '../../utils/apiError';
 interface DashboardMetrics {
   customersTotal: number;
   productsTotal: number;
-  usersTotal: number | null;
+  completedSalesCount: number;
+  totalRevenue: number;
   lowStockProducts: Product[];
   apiHealthy: boolean;
 }
@@ -33,12 +34,13 @@ export function DashboardOverviewPage() {
   const tenant = useAuthStore((state) => state.tenant);
   const tenants = useAuthStore((state) => state.tenants);
   const user = useAuthStore((state) => state.user);
-  const canViewUsers = user?.role === 'admin' || user?.role === 'manager';
+  const currency = tenant?.settings?.currency ?? 'USD';
 
   const [metrics, setMetrics] = useState<DashboardMetrics>({
     customersTotal: 0,
     productsTotal: 0,
-    usersTotal: null,
+    completedSalesCount: 0,
+    totalRevenue: 0,
     lowStockProducts: [],
     apiHealthy: true,
   });
@@ -51,10 +53,10 @@ export function DashboardOverviewPage() {
 
     async function fetchDashboard() {
       try {
-        const [customersRes, productsRes, usersRes, healthRes] = await Promise.all([
+        const [customersRes, productsRes, salesRes, healthRes] = await Promise.all([
           customersService.list({ page: 1, perPage: 5 }),
           productsService.list({ page: 1, perPage: 20 }),
-          canViewUsers ? usersService.list({ page: 1, perPage: 1 }) : Promise.resolve(null),
+          salesService.getSummary().catch(() => null),
           authService.checkHealth().catch(() => null),
         ]);
 
@@ -65,7 +67,8 @@ export function DashboardOverviewPage() {
         setMetrics({
           customersTotal: customersRes.data.total,
           productsTotal: productsRes.data.total,
-          usersTotal: usersRes ? usersRes.data.total : null,
+          completedSalesCount: salesRes?.data.completedSalesCount ?? 0,
+          totalRevenue: Number(salesRes?.data.totalRevenue ?? 0),
           lowStockProducts,
           apiHealthy: healthRes?.data.service === 'up' && healthRes?.data.database === 'up',
         });
@@ -84,7 +87,7 @@ export function DashboardOverviewPage() {
     return () => {
       active = false;
     };
-  }, [canViewUsers, tenant?.id, reloadTick]);
+  }, [tenant?.id, reloadTick]);
 
   const handleReload = () => {
     setIsLoading(true);
@@ -105,14 +108,10 @@ export function DashboardOverviewPage() {
       to: '/products',
     },
     {
-      label: 'Equipo en la Empresa',
-      value: isLoading
-        ? '...'
-        : metrics.usersTotal !== null
-          ? String(metrics.usersTotal)
-          : 'Solo Admin/Mgr',
-      icon: Users,
-      to: canViewUsers ? '/users' : '/settings',
+      label: `Ventas (${currency})`,
+      value: isLoading ? '...' : `$${metrics.totalRevenue.toFixed(2)}`,
+      icon: DollarSign,
+      to: '/sales',
     },
     {
       label: 'Estado API / BD',

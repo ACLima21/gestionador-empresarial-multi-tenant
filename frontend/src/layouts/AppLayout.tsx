@@ -2,14 +2,17 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeftRight,
   Building,
   Building2,
+  ClipboardList,
   LayoutDashboard,
   LogOut,
   Menu,
   Package,
   Settings,
   ShieldCheck,
+  ShoppingCart,
   UserCheck,
   Users,
   X,
@@ -34,6 +37,8 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Clientes', path: '/customers', icon: UserCheck },
   { label: 'Productos', path: '/products', icon: Package },
+  { label: 'Inventario', path: '/inventory', icon: ClipboardList },
+  { label: 'Ventas', path: '/sales', icon: ShoppingCart },
   { label: 'Usuarios y Roles', path: '/users', icon: Users, allowedRoles: ['admin', 'manager'] },
   { label: 'Configuración', path: '/settings', icon: Settings },
 ];
@@ -46,7 +51,17 @@ export function AppLayout({ children }: AppLayoutProps) {
   const tenant = useAuthStore((state) => state.tenant);
   const tenants = useAuthStore((state) => state.tenants);
   const user = useAuthStore((state) => state.user);
+  const isLoading = useAuthStore((state) => state.isLoading);
+  const switchTenant = useAuthStore((state) => state.switchTenant);
   const logout = useAuthStore((state) => state.logout);
+
+  const handleSwitchTenant = async (nextTenantId: string) => {
+    const switched = await switchTenant(nextTenantId);
+    if (switched) {
+      closeSidebar();
+      navigate('/dashboard', { replace: true });
+    }
+  };
 
   const visibleNavItems = NAV_ITEMS.filter(
     (item) => !item.allowedRoles || (user && item.allowedRoles.includes(user.role)),
@@ -124,6 +139,30 @@ export function AppLayout({ children }: AppLayoutProps) {
                   Plan {tenant?.plan ?? '—'} · {tenant?.subdomain ?? '—'}
                 </span>
               </div>
+              {tenants.length > 1 && (
+                <div className="mt-2.5 pt-2 border-t border-[var(--border-subtle)]">
+                  <label
+                    htmlFor="sidebar-tenant-switcher"
+                    className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1"
+                  >
+                    <ArrowLeftRight className="w-3 h-3 text-[var(--color-primary)]" />
+                    <span>Cambiar empresa</span>
+                  </label>
+                  <select
+                    id="sidebar-tenant-switcher"
+                    value={tenant?.id ?? ''}
+                    disabled={isLoading}
+                    onChange={(e) => void handleSwitchTenant(e.target.value)}
+                    className="w-full px-2 py-1 text-xs bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-[var(--text-main)]"
+                  >
+                    {tenants.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} ({m.role})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           </div>
 

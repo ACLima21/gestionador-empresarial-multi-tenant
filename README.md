@@ -149,6 +149,47 @@ Abre en tu navegador: **http://localhost:5173**
 
 ---
 
+## Datos de demostración (2 empresas con identidades distintas) y Backup de BD
+
+El repositorio incluye datos de demostración completos para **todas las tablas** (`tenants`, `users`, `memberships`, `customers`, `products`, `inventory_movements`, `sales`, `sale_items`) con **2 empresas de rubros e identidades visuales distintas**:
+
+| Empresa | Subdominio | Plan | Identidad Visual (`tokens.css`) | Zona / Locale |
+|---|---|---|---|---|
+| **TecnoAndina S.A.** (Tecnología y POS) | `tecnoandina` | `enterprise` | Azul corporativo (`#1d4ed8` / `#0f172a`) | `es-EC` · `America/Guayaquil` |
+| **VerdeOrgánico Cía. Ltda.** (Alimentos orgánicos) | `verdeorganico` | `pro` | Verde esmeralda (`#059669` / `#065f46`) | `es-CO` · `America/Bogota` |
+
+### Credenciales de prueba (contraseña para todos: `Demo1234!`)
+
+| Correo | Empresa | Rol | Nota |
+|---|---|---|---|
+| `admin@tecnoandina.demo` | TecnoAndina S.A. **y** VerdeOrgánico | `admin` / `manager` | **Usuario multi-empresa** (permite probar selector en login y `switch-tenant` en el sidebar) |
+| `manager@tecnoandina.demo` | TecnoAndina S.A. | `manager` | Gestión de productos, inventario, clientes y ventas |
+| `operador@tecnoandina.demo` | TecnoAndina S.A. | `operator` | Solo lectura de productos/inventario; crea ventas y clientes |
+| `admin@verdeorganico.demo` | VerdeOrgánico Cía. Ltda. | `admin` | Al iniciar sesión, el tema de toda la app cambia a verde esmeralda |
+| `manager@verdeorganico.demo` | VerdeOrgánico Cía. Ltda. | `manager` | Gestión operativa de VerdeOrgánico |
+| `operador@verdeorganico.demo` | VerdeOrgánico Cía. Ltda. | `operator` | Operación en punto de venta de VerdeOrgánico |
+
+### Cargar datos demo, hacer backup y restaurar la BD
+
+1. **Cargar datos demo sobre la BD ya migrada por `cargo run`** (recomendado para usar con el backend SQLx):
+   ```powershell
+   .\backend\scripts\restore-db.ps1 -Mode Seed
+   ```
+   *(En Linux/macOS: `docker exec -i gestionador-db psql -U gestionador -d gestionador < backend/scripts/seed-demo.sql`)*
+
+2. **Respaldo SQL completo incluido en el repositorio (`docs/database/backup-demo.sql`):**
+   Contiene tanto el esquema completo (`0001` + `0002` + `0003`) como todos los datos de ambas empresas demo. Para restaurarlo en una BD vacía (ideal para inspección en pgAdmin/DBeaver o demos rápidas):
+   ```powershell
+   .\backend\scripts\restore-db.ps1 -Mode Backup
+   ```
+
+3. **Generar un backup actualizado (`pg_dump`) en cualquier momento:**
+   ```powershell
+   .\backend\scripts\backup-db.ps1 -OutputPath "docs/database/backup-latest.sql"
+   ```
+
+---
+
 ## Cómo usar la aplicación (flujo completo)
 
 1. **Crear tu primera empresa (Tenant) y usuario administrador:**

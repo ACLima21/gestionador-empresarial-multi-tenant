@@ -1,339 +1,230 @@
 # Gestionador Empresarial Multi-Tenant
 
-Sistema web de gestión empresarial diseñado para permitir que múltiples empresas administren sus operaciones desde una misma plataforma, manteniendo sus datos, usuarios y recursos aislados entre sí.
-
-El proyecto se desarrolla bajo una arquitectura multi-tenant, con una estructura modular y tecnologías orientadas a la escalabilidad, seguridad y mantenibilidad del sistema.
+Sistema web de gestión empresarial diseñado para que múltiples empresas (**tenants**) administren sus operaciones desde una misma plataforma, manteniendo sus datos, usuarios, clientes, productos, inventario y ventas completamente aislados entre sí.
 
 ---
 
 ## Estado actual del proyecto
 
-<badge color="success">Sprint 1 completado</badge>
+El MVP contempla los **9 módulos empresariales** conectados extremo a extremo (PostgreSQL 16 + SQLx + Rust/Axum + React 19/TypeScript):
 
-Actualmente, el proyecto ha superado la etapa inicial de planificación y preparación técnica.
-
-Se cuenta con las bases iniciales del frontend, backend, base de datos, infraestructura local y documentación técnica. El equipo ha completado la revisión e integración de las entregas correspondientes al primer sprint.
-
-**Avances alcanzados:**
-
-- [x] Repositorio privado y flujo de colaboración mediante GitHub.
-- [x] Configuración inicial del monorepo.
-- [x] Backend inicial con Rust y Axum.
-- [x] Acceso a base de datos mediante SQLx.
-- [x] Frontend inicial con React 19 y TypeScript.
-- [x] Configuración de PostgreSQL 16 con Docker Compose.
-- [x] Documentación inicial de arquitectura y API.
-- [x] Lineamientos visuales y componentes reutilizables.
-- [x] Documentación inicial del modelo de datos.
-- [x] Estrategia inicial de QA y revisión de Pull Requests.
-- [x] Cierre y revisión del Sprint 1.
-
-**En desarrollo para las siguientes etapas:**
-
-- [ ] Completar los flujos de autenticación y autorización.
-- [ ] Implementar y validar el aislamiento multi-tenant.
-- [ ] Integrar progresivamente frontend y backend.
-- [ ] Desarrollar los módulos empresariales.
-- [ ] Ampliar las pruebas automatizadas y de integración.
-- [ ] Preparar el despliegue del sistema.
+| Módulo | Ruta Web | Endpoints API (`/api/v1`) | Estado |
+|---|---|---|---|
+| **Autenticación** | `/login`, `/register` | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Implementado |
+| **Empresas (Multi-Tenant)** | Sidebar + `/settings` | `GET /auth/tenants`, `POST /auth/switch-tenant`, `GET /tenants/branding` | Implementado |
+| **Usuarios y Roles** | `/users` | `GET/POST /users`, `PATCH/DELETE /users/{id}` | Implementado |
+| **Dashboard** | `/dashboard` | KPIs reales (`/customers`, `/products`, `/sales/summary`, `/health`) | Implementado |
+| **Clientes** | `/customers` | `GET/POST /customers`, `GET/PATCH/DELETE /customers/{id}` | Implementado |
+| **Productos** | `/products` | `GET/POST /products`, `GET/PATCH/DELETE /products/{id}` | Implementado |
+| **Inventario** | `/inventory` | `GET/POST /inventory/movements` (kardex transaccional `FOR UPDATE`) | Implementado |
+| **Ventas** | `/sales` | `GET/POST /sales`, `GET /sales/summary`, `GET /sales/{id}`, `POST /sales/{id}/cancel` | Implementado |
+| **Configuración** | `/settings` | `GET/PATCH /tenants/me` (nombre, branding CSS en vivo, locale, moneda, zona horaria) | Implementado |
 
 ---
-
-## Objetivo del proyecto
-
-Construir una plataforma de gestión empresarial que permita a diferentes empresas administrar sus operaciones desde un mismo sistema, garantizando que cada organización tenga acceso únicamente a su propia información.
-
-El sistema busca centralizar la administración empresarial mediante módulos independientes e integrados, ofreciendo una solución organizada, segura y extensible.
-
-## Funcionalidades previstas
-
-El alcance inicial del MVP contempla los siguientes módulos:
-
-| Módulo | Funcionalidad |
-|---|---|
-| Autenticación | Inicio de sesión, cierre de sesión y gestión de sesiones. |
-| Empresas | Registro y configuración de empresas (tenants). |
-| Usuarios y roles | Gestión de usuarios, roles y permisos. |
-| Dashboard | Resumen general de información empresarial. |
-| Clientes | Gestión de clientes mediante operaciones CRUD. |
-| Productos | Gestión de productos y categorías. |
-| Inventario | Control de existencias y movimientos de stock. |
-| Ventas | Registro y administración de ventas. |
-| Configuración | Información general y preferencias de la empresa. |
-
-> Estos módulos representan el alcance previsto del MVP. Su implementación se realizará progresivamente y no implica que todas las funcionalidades estén disponibles actualmente.
 
 ## Stack tecnológico
 
-El stack tecnológico establecido para el proyecto es el siguiente:
-
 | Capa | Tecnología | Propósito |
 |---|---|---|
-| Backend | Rust | Lenguaje de programación del servidor. |
-| Framework backend | Axum | Desarrollo de la API REST. |
-| Acceso a datos | SQLx | Consultas y migraciones de base de datos. |
-| Base de datos | PostgreSQL 16 | Persistencia de información. |
-| Frontend | React 19 | Construcción de la interfaz web. |
-| Lenguaje frontend | TypeScript | Tipado estático. |
-| Herramienta frontend | Vite | Desarrollo y construcción. |
-| Estilos | Tailwind CSS | Diseño y estilos de interfaz. |
-| Navegación | React Router | Gestión de rutas. |
-| Estado global | Zustand | Administración del estado. |
-| Iconografía | Lucide | Iconos de interfaz. |
-| Infraestructura | Docker Compose | Entorno local de desarrollo. |
+| **Base de datos** | PostgreSQL 16 (Docker Compose) | Persistencia, integridad referencial y aislamiento por `tenant_id`. |
+| **Backend** | Rust (`>= 1.89`) + Axum + SQLx | API REST (`/api/v1`), JWT HS256, Argon2id, RBAC y migraciones SQLx automáticas. |
+| **Frontend** | React 19 + TypeScript (`strict`) + Vite | SPA responsive, Tailwind CSS v4 con tokens por tenant, React Router v7, Zustand, Axios y Lucide. |
+| **Pruebas** | `cargo test` (`sqlx::test`), Vitest + Testing Library, `oxlint`, `smoke-test.ps1` | Validación local sin GitHub Actions (acuerdo del equipo). |
 
-### Herramientas complementarias
+---
 
-- GitHub: control de versiones y colaboración.
-- GitHub Actions: automatización y CI.
-- Postman / Bruno: pruebas de API.
-- Swagger / OpenAPI: documentación de endpoints.
-
-## Arquitectura del proyecto
-
-Se utiliza una arquitectura de monorepo para centralizar el desarrollo del frontend, backend, infraestructura y documentación.
+## Arquitectura del monorepo
 
 ```text
-gestionador-empresarial/
-│
-├── frontend/
-│   └── Aplicación React + TypeScript
-│
+gestionador-empresarial-multi-tenant/
 ├── backend/
-│   └── API desarrollada con Rust + Axum
-│
-├── docs/
-│   ├── architecture/
-│   ├── database/
-│   ├── api/
-│   └── requirements/
-│
-├── .github/
-│   ├── workflows/
-│   ├── ISSUE_TEMPLATE/
-│   └── pull_request_template.md
-│
-├── docker-compose.yml
-├── README.md
-└── .gitignore
+│   ├── migrations/
+│   │   ├── 0001_init.sql                  # tenants, users, memberships, customers, products
+│   │   ├── 0002_constraints_format.sql    # restricciones de formato de subdomain/nombres
+│   │   └── 0003_inventory_and_sales.sql   # inventory_movements, sales, sale_items
+│   ├── scripts/smoke-test.ps1             # prueba end-to-end (PowerShell 5.1 y 7+)
+│   ├── src/
+│   │   ├── middleware/auth.rs             # validación JWT + membresía activa en BD (TenantCtx)
+│   │   └── modules/                       # auth, tenants, users, customers, products, inventory, sales
+│   ├── tests/api.rs                       # pruebas de integración y aislamiento multi-tenant
+│   └── .env.example
+├── frontend/
+│   ├── docs/UI_CONVENTIONS.md             # convenciones visuales y tokens obligatorios
+│   ├── src/
+│   │   ├── components/                    # ui (Button, Input, Modal, Badge), feedback, shared
+│   │   ├── layouts/AppLayout.tsx          # navegación responsive + selector multi-empresa
+│   │   ├── pages/                         # auth, dashboard, customers, products, inventory, sales, users, settings
+│   │   ├── routes/                        # AppRouter, ProtectedRoute (RBAC), PublicRoute
+│   │   ├── services/                      # api.ts (Axios + JWT + X-Tenant-ID) y servicios por módulo
+│   │   └── store/                         # authStore.ts y tenantStore.ts (Zustand)
+│   └── .env.example
+├── docs/                                  # architecture/, api/, database/, qa/
+├── docker-compose.yml                     # servicio PostgreSQL 16 local con healthcheck y volumen
+└── .env.example                           # credenciales locales para Docker Compose
 ```
 
-La organización interna de `frontend/` y `backend/` puede evolucionar conforme avance la implementación.
-
-### Backend
-
-El backend concentra la lógica de negocio, autenticación, autorización, validaciones y acceso a los datos.
-
-Tecnologías principales:
-- Rust.
-- Axum.
-- SQLx.
-- PostgreSQL.
-
-El prefijo inicial documentado para los endpoints de la API es:
-
-`/api/v1`
-
-### Frontend
-
-El frontend proporciona la interfaz web mediante la cual los usuarios interactuarán con las funcionalidades del sistema.
-
-Tecnologías principales:
-- React 19.
-- TypeScript.
-- Vite.
-- Tailwind CSS.
-- React Router.
-- Zustand.
-- Lucide.
-
-Se utilizan componentes reutilizables y lineamientos de diseño responsive para mantener la consistencia visual de la aplicación.
-
-### Base de datos e infraestructura
-
-La persistencia se gestiona mediante PostgreSQL 16, ejecutado localmente con Docker Compose.
-
-La configuración inicial contempla:
-- Volumen persistente para conservar los datos.
-- Healthcheck para verificar la disponibilidad del servicio.
-- Variables de entorno de ejemplo.
-- Conexión desde el backend mediante SQLx.
-- Migraciones SQLx como mecanismo para crear y evolucionar el esquema de la base de datos.
-
 ---
 
-## Arquitectura multi-tenant
-
-El principio fundamental del sistema es que múltiples empresas puedan utilizar la misma plataforma sin compartir indebidamente su información.
-
-Cada empresa representa un tenant independiente.
-
-Los principales criterios de seguridad son:
-
-- Los registros empresariales estarán asociados a un `tenant_id`.
-- Los usuarios tendrán acceso únicamente a los tenants a los que estén autorizados.
-- Las operaciones protegidas utilizarán un contexto de tenant validado.
-- El backend será responsable de aplicar el aislamiento de datos.
-- Un encabezado o identificador enviado desde el frontend no constituye autorización por sí mismo.
-- Las consultas y modificaciones deberán limitarse a los recursos del tenant autorizado.
-
-La implementación y validación integral de estos mecanismos continuará durante las siguientes etapas del desarrollo.
-
----
-
-## Configuración del entorno de desarrollo
+## Guía rápida: cómo levantar y ejecutar la aplicación desde cero
 
 ### Requisitos previos
 
-Para trabajar en el proyecto se necesitarán las siguientes herramientas:
+- **Git**
+- **Docker** y **Docker Compose** (para PostgreSQL 16 local)
+- **Rust 1.89 o superior** (`rustc` y `cargo` vía https://rustup.rs)
+- **Node.js 20+** y **npm**
 
-- Git.
-- Docker.
-- Docker Compose.
-- Rust y Cargo.
-- Node.js y npm.
-- Un editor de código, preferentemente Visual Studio Code.
-
-### Obtener el proyecto
-
-Clonar el repositorio privado:
+### Paso 1 — Clonar el repositorio
 
 ```bash
-git clone <URL_DEL_REPOSITORIO>
+git clone https://github.com/ACLima21/gestionador-empresarial-multi-tenant.git
+cd gestionador-empresarial-multi-tenant
+git checkout develop
 ```
 
-Ingresar al directorio:
+### Paso 2 — Levantar la Base de Datos (PostgreSQL 16 con Docker Compose)
+
+En la **raíz del repositorio**:
 
 ```bash
-cd gestionador-empresarial
+# Copiar variables de ejemplo para Docker Compose
+cp .env.example .env
+
+# Levantar PostgreSQL 16 en segundo plano
+docker compose up -d
+
+# Verificar que el contenedor "gestionador-db" aparezca como "healthy"
+docker compose ps
 ```
 
-### Configurar el entorno
+> **Conexión por defecto (solo desarrollo local):**
+> - Host: `127.0.0.1:5432`
+> - Usuario / Contraseña / BD: `gestionador` / `gestionador` / `gestionador`
+> - Los datos persisten en el volumen Docker `pgdata`. Para reiniciar desde cero: `docker compose down -v && docker compose up -d`.
 
-1. Revisar la documentación técnica disponible en `docs/`.
-2. Configurar las variables de entorno necesarias utilizando los archivos de ejemplo disponibles.
-3. Levantar los servicios de infraestructura mediante Docker Compose.
-4. Ejecutar las migraciones de base de datos correspondientes.
-5. Instalar las dependencias del frontend.
-6. Ejecutar los servicios de frontend y backend según sus instrucciones de desarrollo.
+### Paso 3 — Configurar y ejecutar el Backend (Rust + Axum + SQLx)
 
-> Los comandos específicos de instalación y ejecución deberán mantenerse documentados en sus respectivos directorios cuando las configuraciones definitivas estén establecidas.
-
----
-
-## Flujo de trabajo y colaboración
-
-El desarrollo se realiza de manera colaborativa utilizando Git y GitHub.
-
-### Ramas principales
-
-| Rama | Responsabilidad |
-|---|---|
-| `main` | Contiene las versiones estables del proyecto. |
-| Rama de integración | Recibe las funcionalidades mediante Pull Requests. |
-
-Las ramas principales cuentan con reglas de protección. No se debe trabajar directamente sobre ellas.
-
-### Flujo de desarrollo
-
-1. Actualizar la rama de integración.
-2. Crear una rama de trabajo para la tarea asignada.
-3. Implementar los cambios correspondientes.
-4. Ejecutar las pruebas necesarias.
-5. Crear un Pull Request hacia la rama de integración.
-6. Realizar la revisión del código.
-7. Corregir las observaciones recibidas.
-8. Integrar los cambios después de su aprobación.
-
-### Convención de ramas
-
-| Tipo | Ejemplo |
-|---|---|
-| `feature/` | `feature/auth-login` |
-| `fix/` | `fix/stock-validation` |
-| `docs/` | `docs/api-documentation` |
-| `refactor/` | `refactor/user-service` |
-| `test/` | `test/auth-integration` |
-
-### Convención de commits
-
-Se utiliza Conventional Commits para mantener un historial de cambios organizado.
-
-| Prefijo | Descripción |
-|---|---|
-| `feat:` | Nueva funcionalidad. |
-| `fix:` | Corrección de errores. |
-| `docs:` | Cambios en documentación. |
-| `test:` | Incorporación o modificación de pruebas. |
-| `refactor:` | Reestructuración del código. |
-| `chore:` | Configuración y mantenimiento. |
-
-Ejemplos:
+En una terminal dentro de `backend/`:
 
 ```bash
-feat: implement user authentication
-fix: correct stock validation
-docs: update api documentation
-test: add product service tests
-refactor: restructure tenant service
-chore: configure docker environment
+cd backend
+cp .env.example .env
 ```
 
-### Gestión de tareas
+Edita `backend/.env` y **reemplaza `JWT_SECRET`** por un secreto propio de **al menos 32 caracteres** (el backend rechaza arrancar con el valor de ejemplo por seguridad):
 
-El seguimiento del desarrollo se realiza mediante GitHub Projects, utilizando un tablero Kanban con los siguientes estados:
+```env
+DATABASE_URL=postgres://gestionador:gestionador@127.0.0.1:5432/gestionador
+JWT_SECRET=mi-secreto-local-seguro-de-al-menos-32-caracteres-2026
+JWT_TTL_HOURS=8
+PORT=8080
+CORS_ORIGINS=http://localhost:5173
+RUST_LOG=info,tower_http=debug
+```
 
-`Backlog → Ready → In Progress → In Review → Testing → Done`
+Luego inicia el servidor:
 
-Las tareas deben contar con descripción, responsable, prioridad y criterios de aceptación.
+```bash
+cargo run
+```
 
----
+Al arrancar, el backend:
+1. Se conecta a PostgreSQL (`DATABASE_URL`).
+2. **Aplica automáticamente todas las migraciones SQLx** (`0001_init.sql`, `0002_constraints_format.sql`, `0003_inventory_and_sales.sql`) sin pasos manuales extra.
+3. Queda escuchando en `http://localhost:8080/api/v1`.
+4. Comprueba que está operativo visitando: `http://localhost:8080/api/v1/health` (debe responder `{"status":"success","data":{"database":"up","service":"up"},...}`).
 
-## Documentación adicional
+### Paso 4 — Configurar y ejecutar el Frontend (React + Vite)
 
-La documentación técnica y funcional se encuentra centralizada en `docs/`.
+En una **segunda terminal** dentro de `frontend/`:
 
-| Directorio | Contenido |
-|---|---|
-| `docs/architecture/` | Arquitectura y decisiones técnicas. |
-| `docs/database/` | Modelo de datos, relaciones y migraciones. |
-| `docs/api/` | Endpoints y contratos de API. |
-| `docs/requirements/` | Requerimientos funcionales y no funcionales. |
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
 
-Para consultar el historial de entregas, resultados de los sprints y decisiones registradas, revisar el documento de seguimiento de avances del proyecto.
-
----
-
-## Roadmap
-
-El desarrollo se organiza en las siguientes etapas:
-
-| Fase | Objetivo | Estado |
-|---|---|---|
-| 0 | Planificación y definición | Completada |
-| 1 | Preparación y arquitectura inicial | Completada |
-| 2 | Autenticación y multi-tenancy | Pendiente |
-| 3 | Estructura principal del sistema | Pendiente |
-| 4 | Módulos empresariales | Pendiente |
-| 5 | Integración y QA | Pendiente |
-| 6 | Despliegue | Pendiente |
-
-El roadmap representa la planificación general. Las tareas y prioridades específicas se establecerán durante la planificación de cada sprint.
+Abre en tu navegador: **http://localhost:5173**
 
 ---
 
-## Criterios de finalización (Definition of Done)
+## Cómo usar la aplicación (flujo completo)
 
-Una tarea se considera finalizada cuando:
-
-- Cumple con sus criterios de aceptación.
-- La implementación está completa.
-- Se ejecutaron las pruebas pertinentes.
-- No introduce errores críticos conocidos.
-- Fue revisada mediante Pull Request.
-- Se integró correctamente en la rama correspondiente.
-- Se actualizó la documentación cuando fue necesario.
+1. **Crear tu primera empresa (Tenant) y usuario administrador:**
+   - Al entrar a `http://localhost:5173` sin sesión, el sistema te redirige automáticamente a `/login`.
+   - Haz clic en **"Crear cuenta empresarial"** (`/register`).
+   - Ingresa nombre de empresa (ej. `Corporación Andina S.A.`), subdominio (se sugiere automáticamente, ej. `corporacion-andina`), nombre completo, correo y contraseña (mínimo 8 caracteres).
+   - El sistema crea la empresa aislada, asigna el rol `admin` y te lleva al **Dashboard** (`/dashboard`).
+2. **Personalizar tu empresa (`/settings`):**
+   - Como `admin`, puedes actualizar el nombre comercial, colores primario/secundario (actualiza los tokens CSS en vivo), URL del logo, idioma, moneda y zona horaria (`PATCH /api/v1/tenants/me`).
+3. **Gestionar usuarios y roles (`/users`):**
+   - Crea miembros adicionales para tu empresa con rol `admin`, `manager` u `operator`, cambia roles o remueve accesos.
+   - Permisos aplicados en backend (y reflejados en UI):
+     - `admin`: acceso total (usuarios, configuración, productos, inventario, clientes y ventas).
+     - `manager`: gestiona productos, inventario, clientes, ventas (incluyendo anulaciones) y consulta usuarios.
+     - `operator`: consulta productos/inventario, gestiona clientes (sin eliminar) y registra ventas.
+4. **Administrar Clientes (`/customers`) y Productos (`/products`):**
+   - Crea, busca, filtra por categoría, edita o elimina registros aislados a tu empresa.
+5. **Controlar Inventario (`/inventory`):**
+   - Registra entradas (`in`), salidas (`out`) o ajustes exactos (`adjustment`) de stock; cada movimiento queda auditado con stock anterior, stock nuevo, usuario y motivo.
+6. **Registrar Ventas (`/sales`):**
+   - Crea ventas con múltiples productos y cliente opcional; el backend valida y descuenta el stock de forma atómica en PostgreSQL y registra el movimiento en el kardex.
+   - Desde el detalle de una venta completada, un `admin` o `manager` puede anularla restaurando el stock automáticamente.
+7. **Cambiar de empresa (Multi-Tenant):**
+   - Si tu usuario tiene membresías en más de una empresa activa, al iniciar sesión puedes elegir empresa desde el selector y, una vez dentro, cambiar desde el selector del menú lateral (`POST /api/v1/auth/switch-tenant`).
+8. **Cerrar sesión:**
+   - El botón **Cerrar Sesión** invoca `POST /api/v1/auth/logout`, limpia el token local y restablece el tema visual.
 
 ---
 
-**Proyecto en desarrollo.**
+## Verificación y pruebas
+
+### Frontend
+
+```bash
+cd frontend
+npm run lint     # análisis estático con oxlint
+npm test         # pruebas unitarias y de componentes con Vitest
+npm run build    # verificación TypeScript strict (tsc -b) + bundle Vite
+```
+
+### Backend y aislamiento multi-tenant
+
+> Para ejecutar `cargo test` (`sqlx::test`), el usuario de PostgreSQL necesita el privilegio `CREATEDB`:
+> ```bash
+> docker exec -it gestionador-db psql -U gestionador -d gestionador -c "ALTER ROLE gestionador CREATEDB;"
+> ```
+
+```bash
+cd backend
+cargo check
+cargo clippy -- -D warnings
+cargo test
+```
+
+### Smoke Test End-to-End (con backend levantado)
+
+Compatible con Windows PowerShell 5.1 y PowerShell 7+:
+
+```powershell
+.\backend\scripts\smoke-test.ps1 -BaseUrl "http://localhost:8080/api/v1"
+```
+
+---
+
+## Seguridad multi-tenant
+
+- Cada recurso empresarial (`customers`, `products`, `inventory_movements`, `sales`, `sale_items`) contiene `tenant_id` obligatorio con clave foránea a `tenants`.
+- El backend extrae `user_id` y `tenant_id` del **JWT firmado (HS256)** y valida en PostgreSQL en **cada petición protegida** que el usuario esté activo, la empresa esté `active` y exista membresía vigente (`TenantCtx`).
+- La cabecera `X-Tenant-ID` **solo aporta contexto**: si se manipula y no coincide con el token autenticado, el backend responde `403 Forbidden`.
+- Un usuario nunca puede consultar, editar, mover stock ni facturar recursos de otro tenant (`404 Not Found` / `403 Forbidden`).
+
+---
+
+## Flujo de trabajo Git
+
+- **Rama estable:** `main` (solo recibe PRs aprobados desde `develop`).
+- **Rama oficial de integración:** `develop` (nadie trabaja directamente sobre `main` ni `develop`).
+- **Ramas de trabajo:** `feature/*`, `fix/*`, `docs/*`, `refactor/*`, `test/*` creadas desde `develop` actualizado, con PR hacia `develop` y commits siguiendo **Conventional Commits**.
+- **Tablero Kanban:** `Backlog → Ready → In Progress → In Review → Testing → Done`.

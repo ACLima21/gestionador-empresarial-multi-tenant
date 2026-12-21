@@ -8,6 +8,12 @@ export interface ApiAuthBridge {
 }
 
 /**
+ * Rutas públicas de autenticación donde nunca se deben enviar credenciales ni
+ * contexto X-Tenant-ID previos (evita enviar tokens/tenants obsoletos en login/registro).
+ */
+const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register'];
+
+/**
  * Rutas excluidas del disparo automático de onUnauthorized ante 401:
  * - /auth/login y /auth/register: un 401 indica credenciales inválidas, no sesión expirada.
  * - /auth/logout: evita recursión si el token ya expiró al cerrar sesión.
@@ -32,6 +38,13 @@ const api = axios.create({
   },
 });
 
+function isPublicAuthRequest(url?: string): boolean {
+  if (!url) {
+    return false;
+  }
+  return PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
+}
+
 function isExcluded401Request(url?: string): boolean {
   if (!url) {
     return false;
@@ -39,8 +52,14 @@ function isExcluded401Request(url?: string): boolean {
   return EXCLUDED_401_PATHS.some((path) => url.includes(path));
 }
 
-// Interceptor de solicitud: adjunta JWT y X-Tenant-ID (únicamente como contexto de empresa)
+// Interceptor de solicitud: adjunta JWT y X-Tenant-ID solo en rutas protegidas
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  if (isPublicAuthRequest(config.url)) {
+    config.headers.delete('Authorization');
+    config.headers.delete('X-Tenant-ID');
+    return config;
+  }
+
   const token = authBridge.getToken();
   const tenantId = authBridge.getTenantId();
 

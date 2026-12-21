@@ -1,27 +1,30 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Building2, Globe, Lock, Mail, User } from 'lucide-react';
+import { ArrowRight, Building2, Globe, Lock, Mail, User } from 'lucide-react';
+import { Alert } from '../../components/feedback/Alert';
 import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Input';
 import { useAuthStore } from '../../store/authStore';
+import { slugifySubdomain, validateRegisterForm } from '../../utils/authValidation';
 
-/**
- * Pantalla de registro de nueva empresa y primer usuario administrador
- * conectada al endpoint real POST /api/v1/auth/register.
- */
 export function RegisterPage() {
   const navigate = useNavigate();
   const register = useAuthStore((state) => state.register);
   const isLoading = useAuthStore((state) => state.isLoading);
   const error = useAuthStore((state) => state.error);
-  const fieldErrors = useAuthStore((state) => state.fieldErrors);
+  const serverFieldErrors = useAuthStore((state) => state.fieldErrors);
   const clearError = useAuthStore((state) => state.clearError);
 
   const [companyName, setCompanyName] = useState('');
   const [subdomain, setSubdomain] = useState('');
+  const [isSubdomainEdited, setIsSubdomainEdited] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -29,18 +32,50 @@ export function RegisterPage() {
     };
   }, [clearError]);
 
+  const fieldErrors = { ...serverFieldErrors, ...localErrors };
+
+  const clearField = (field: string) => {
+    if (localErrors[field]) {
+      setLocalErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
+
+  const handleCompanyNameChange = (value: string) => {
+    setCompanyName(value);
+    clearField('companyName');
+    if (!isSubdomainEdited) {
+      setSubdomain(slugifySubdomain(value));
+      clearField('subdomain');
+    }
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setSuccessMessage(null);
 
-    const success = await register({
-      companyName,
-      subdomain,
-      fullName,
-      email,
+    const payload = {
+      companyName: companyName.trim(),
+      subdomain: subdomain.trim().toLowerCase(),
+      fullName: fullName.trim(),
+      email: email.trim(),
       password,
-    });
+    };
+
+    const validationErrors = validateRegisterForm(payload, confirmPassword);
+    if (Object.keys(validationErrors).length > 0) {
+      setLocalErrors(validationErrors);
+      return;
+    }
+
+    setLocalErrors({});
+    const success = await register(payload);
 
     if (success) {
+      setSuccessMessage('Empresa registrada con éxito. Redirigiendo al panel...');
       navigate('/dashboard', { replace: true });
     }
   };
@@ -61,143 +96,120 @@ export function RegisterPage() {
         </div>
 
         {error && (
-          <div
-            role="alert"
-            className="mb-4 p-3 rounded-[var(--radius-md)] bg-red-50 border border-red-200 flex items-start gap-2 text-xs text-red-700"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
+          <Alert variant="error" className="mb-4">
+            {error}
+          </Alert>
+        )}
+
+        {successMessage && (
+          <Alert variant="success" className="mb-4">
+            {successMessage}
+          </Alert>
         )}
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
-          <div>
-            <label
-              htmlFor="register-company"
-              className="block text-xs font-semibold text-[var(--text-main)] uppercase tracking-wider mb-1"
-            >
-              Nombre de la Empresa
-            </label>
-            <div className="relative">
-              <Building2 className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
-              <input
-                id="register-company"
-                type="text"
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                disabled={isLoading}
-                className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
-                placeholder="Ej. Corporación Andina S.A."
-                required
-              />
-            </div>
-            {fieldErrors.companyName && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.companyName}</p>
-            )}
-          </div>
+          <Input
+            id="register-company"
+            label="Nombre de la Empresa"
+            type="text"
+            leftIcon={<Building2 className="w-4 h-4" />}
+            value={companyName}
+            onChange={(e) => handleCompanyNameChange(e.target.value)}
+            disabled={isLoading}
+            placeholder="Ej. Corporación Andina S.A."
+            error={fieldErrors.companyName}
+            required
+          />
 
-          <div>
-            <label
-              htmlFor="register-subdomain"
-              className="block text-xs font-semibold text-[var(--text-main)] uppercase tracking-wider mb-1"
-            >
-              Subdominio (Tenant)
-            </label>
-            <div className="relative">
-              <Globe className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
-              <input
-                id="register-subdomain"
-                type="text"
-                value={subdomain}
-                onChange={(e) => setSubdomain(e.target.value)}
-                disabled={isLoading}
-                className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] font-mono focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
-                placeholder="andina-corp"
-                required
-              />
-            </div>
-            {fieldErrors.subdomain && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.subdomain}</p>
-            )}
-          </div>
+          <Input
+            id="register-subdomain"
+            label="Subdominio (Tenant)"
+            type="text"
+            leftIcon={<Globe className="w-4 h-4" />}
+            value={subdomain}
+            onChange={(e) => {
+              setIsSubdomainEdited(true);
+              setSubdomain(e.target.value.toLowerCase());
+              clearField('subdomain');
+            }}
+            disabled={isLoading}
+            className="font-mono"
+            placeholder="andina-corp"
+            helperText="3 a 30 caracteres: minúsculas, números y guiones medios."
+            error={fieldErrors.subdomain}
+            required
+          />
 
-          <div>
-            <label
-              htmlFor="register-fullname"
-              className="block text-xs font-semibold text-[var(--text-main)] uppercase tracking-wider mb-1"
-            >
-              Nombre Completo (Administrador)
-            </label>
-            <div className="relative">
-              <User className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
-              <input
-                id="register-fullname"
-                type="text"
-                autoComplete="name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                disabled={isLoading}
-                className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
-                placeholder="Nombre y apellido"
-                required
-              />
-            </div>
-            {fieldErrors.fullName && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.fullName}</p>
-            )}
-          </div>
+          <Input
+            id="register-fullname"
+            label="Nombre Completo (Administrador)"
+            type="text"
+            autoComplete="name"
+            leftIcon={<User className="w-4 h-4" />}
+            value={fullName}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              clearField('fullName');
+            }}
+            disabled={isLoading}
+            placeholder="Nombre y apellido"
+            error={fieldErrors.fullName}
+            required
+          />
 
-          <div>
-            <label
-              htmlFor="register-email"
-              className="block text-xs font-semibold text-[var(--text-main)] uppercase tracking-wider mb-1"
-            >
-              Correo Electrónico
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
-              <input
-                id="register-email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isLoading}
-                className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
-                placeholder="admin@empresa.com"
-                required
-              />
-            </div>
-            {fieldErrors.email && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p>
-            )}
-          </div>
+          <Input
+            id="register-email"
+            label="Correo Electrónico"
+            type="email"
+            autoComplete="email"
+            leftIcon={<Mail className="w-4 h-4" />}
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              clearField('email');
+            }}
+            disabled={isLoading}
+            placeholder="admin@empresa.com"
+            error={fieldErrors.email}
+            required
+          />
 
-          <div>
-            <label
-              htmlFor="register-password"
-              className="block text-xs font-semibold text-[var(--text-main)] uppercase tracking-wider mb-1"
-            >
-              Contraseña
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
-              <input
-                id="register-password"
-                type="password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading}
-                className="w-full pl-9 pr-3 py-2 bg-[var(--bg-app)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-sm text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-60"
-                placeholder="Mínimo 8 caracteres"
-                required
-              />
-            </div>
-            {fieldErrors.password && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.password}</p>
-            )}
-          </div>
+          <Input
+            id="register-password"
+            label="Contraseña"
+            type="password"
+            autoComplete="new-password"
+            showPasswordToggle
+            leftIcon={<Lock className="w-4 h-4" />}
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              clearField('password');
+            }}
+            disabled={isLoading}
+            placeholder="Mínimo 8 caracteres"
+            helperText="Entre 8 y 128 caracteres."
+            error={fieldErrors.password}
+            required
+          />
+
+          <Input
+            id="register-confirm-password"
+            label="Confirmar Contraseña"
+            type="password"
+            autoComplete="new-password"
+            showPasswordToggle
+            leftIcon={<Lock className="w-4 h-4" />}
+            value={confirmPassword}
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              clearField('confirmPassword');
+            }}
+            disabled={isLoading}
+            placeholder="Repite tu contraseña"
+            error={fieldErrors.confirmPassword}
+            required
+          />
 
           <Button type="submit" isLoading={isLoading} className="w-full mt-2">
             <span>Crear Empresa e Ingresar</span>

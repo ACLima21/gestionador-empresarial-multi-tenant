@@ -260,6 +260,45 @@ pub async fn list_tenants(
     Ok(rows)
 }
 
+/// Emite un nuevo JWT para otra empresa activa a la que el usuario autenticado pertenece.
+pub async fn switch_tenant(
+    db: &PgPool,
+    cfg: &Config,
+    user_id: Uuid,
+    target_tenant_id: Uuid,
+) -> Result<AuthResponse, AppError> {
+    let row: Option<(String, String, String, String)> = sqlx::query_as(
+        "SELECT u.email, u.full_name, m.role, t.status
+           FROM memberships m
+           JOIN users u ON u.id = m.user_id
+           JOIN tenants t ON t.id = m.tenant_id
+          WHERE m.user_id = $1 AND m.tenant_id = $2 AND u.is_active",
+    )
+    .bind(user_id)
+    .bind(target_tenant_id)
+    .fetch_optional(db)
+    .await?;
+
+    let (email, full_name, role, status) =
+        row.ok_or_else(|| AppError::Forbidden("No tienes acceso a esa empresa".into()))?;
+    if status != "active" {
+        return Err(AppError::Forbidden("La empresa está suspendida".into()));
+    }
+
+    build_auth(
+        db,
+        cfg,
+        UserDto {
+            id: user_id,
+            email,
+            full_name,
+            role,
+            tenant_id: target_tenant_id,
+        },
+    )
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

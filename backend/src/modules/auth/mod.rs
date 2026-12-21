@@ -14,5 +14,6 @@ pub fn routes() -> Router<AppState> {
         .route("/login", post(handlers::login))
         .route("/me", get(handlers::me))
         .route("/tenants", get(handlers::tenant_list))
+        .route("/switch-tenant", post(handlers::switch_tenant))
         .route("/logout", post(handlers::logout))
 }

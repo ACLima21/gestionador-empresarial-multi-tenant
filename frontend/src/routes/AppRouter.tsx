@@ -5,7 +5,9 @@ import { RegisterPage } from '../pages/auth/RegisterPage';
 import { CustomersPage } from '../pages/customers/CustomersPage';
 import { DashboardOverviewPage } from '../pages/dashboard/DashboardOverviewPage';
 import { NotFoundPage } from '../pages/error/NotFoundPage';
+import { InventoryPage } from '../pages/inventory/InventoryPage';
 import { ProductsListPage } from '../pages/products/ProductsListPage';
+import { SalesPage } from '../pages/sales/SalesPage';
 import { TenantSettingsPage } from '../pages/settings/TenantSettingsPage';
 import { UsersPage } from '../pages/users/UsersPage';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -27,6 +29,8 @@ export function AppRouter() {
             <Route path="/dashboard" element={<DashboardOverviewPage />} />
             <Route path="/customers" element={<CustomersPage />} />
             <Route path="/products" element={<ProductsListPage />} />
+            <Route path="/inventory" element={<InventoryPage />} />
+            <Route path="/sales" element={<SalesPage />} />
             <Route path="/settings" element={<TenantSettingsPage />} />
             <Route path="/accounts" element={<Navigate to="/users" replace />} />
 

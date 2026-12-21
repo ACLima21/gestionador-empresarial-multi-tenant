@@ -48,6 +48,16 @@ export const authService = {
   },
 
   /**
+   * POST /api/v1/auth/switch-tenant — cambia de empresa activa emitiendo un nuevo JWT validado.
+   */
+  async switchTenant(tenantId: string): Promise<ApiResponse<AuthResponseData>> {
+    const response = await api.post<ApiResponse<AuthResponseData>>('/auth/switch-tenant', {
+      tenantId,
+    });
+    return response.data;
+  },
+
+  /**
    * GET /api/v1/tenants/me — obtiene el detalle completo y settings visuales del tenant activo.
    */
   async getCurrentTenant(): Promise<ApiResponse<Tenant>> {

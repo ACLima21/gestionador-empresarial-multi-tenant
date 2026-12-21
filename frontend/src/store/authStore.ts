@@ -42,6 +42,7 @@ export interface AuthState {
   register: (payload: RegisterPayload) => Promise<boolean>;
   hydrateSession: () => Promise<void>;
   fetchUserTenants: () => Promise<TenantMembership[]>;
+  switchTenant: (tenantId: string) => Promise<boolean>;
   refreshTenant: () => Promise<void>;
   updateTenantState: (tenant: Tenant) => void;
   logout: (reason?: string, options?: LogoutOptions) => Promise<void>;
@@ -288,6 +289,49 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     syncTenantContext(user, tenant, tenants);
     set({ tenants });
     return tenants;
+  },
+
+  switchTenant: async (tenantId) => {
+    if (!get().isAuthenticated || get().tenant?.id === tenantId) {
+      return false;
+    }
+
+    set({ isLoading: true, error: null });
+    try {
+      const response = await authService.switchTenant(tenantId);
+      const { token, user, tenant } = response.data;
+      setStoredToken(token);
+
+      let updatedTenants = get().tenants.map((item) => ({
+        ...item,
+        current: item.id === tenant.id,
+      }));
+
+      set({
+        token,
+        user,
+        tenant,
+        tenants: updatedTenants,
+        isLoading: false,
+      });
+
+      try {
+        const listRes = await authService.getUserTenants();
+        if (Array.isArray(listRes?.data)) {
+          updatedTenants = listRes.data;
+        }
+      } catch {
+        // Conserva la lista actualizada localmente si /auth/tenants falla de forma transitoria
+      }
+
+      syncTenantContext(user, tenant, updatedTenants);
+      set({ tenants: updatedTenants });
+      return true;
+    } catch (err) {
+      const parsed = parseApiError(err);
+      set({ isLoading: false, error: parsed.message });
+      return false;
+    }
   },
 
   refreshTenant: async () => {

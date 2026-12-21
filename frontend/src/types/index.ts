@@ -185,3 +185,95 @@ export interface AccountBranch {
   phone: string;
   isMain: boolean;
 }
+
+export type MovementType = 'in' | 'out' | 'adjustment' | 'sale';
+
+export interface InventoryMovement {
+  id: string;
+  productId: string;
+  productSku: string;
+  productName: string;
+  userId: string | null;
+  userName: string | null;
+  movementType: MovementType;
+  quantity: number;
+  previousStock: number;
+  newStock: number;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface MovementListQuery {
+  page?: number;
+  perPage?: number;
+  productId?: string;
+  movementType?: string;
+}
+
+export interface CreateMovementPayload {
+  productId: string;
+  movementType: 'in' | 'out' | 'adjustment';
+  quantity: number;
+  reason?: string;
+}
+
+export type SaleStatus = 'completed' | 'cancelled';
+
+export interface SaleSummary {
+  id: string;
+  customerId: string | null;
+  customerName: string | null;
+  userId: string | null;
+  userName: string | null;
+  status: SaleStatus;
+  total: number;
+  notes: string | null;
+  itemsCount: number;
+  createdAt: string;
+}
+
+export interface SaleItem {
+  id: string;
+  productId: string | null;
+  productName: string;
+  productSku: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+}
+
+export interface SaleDetail {
+  id: string;
+  customerId: string | null;
+  customerName: string | null;
+  userId: string | null;
+  userName: string | null;
+  status: SaleStatus;
+  total: number;
+  notes: string | null;
+  createdAt: string;
+  items: SaleItem[];
+}
+
+export interface SalesKpi {
+  totalSalesCount: number;
+  completedSalesCount: number;
+  totalRevenue: number;
+  todayRevenue: number;
+}
+
+export interface SaleListQuery {
+  page?: number;
+  perPage?: number;
+  status?: string;
+  customerId?: string;
+}
+
+export interface CreateSalePayload {
+  customerId?: string;
+  notes?: string;
+  items: Array<{
+    productId: string;
+    quantity: number;
+  }>;
+}

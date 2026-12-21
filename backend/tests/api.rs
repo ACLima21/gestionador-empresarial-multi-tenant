@@ -1628,3 +1628,244 @@ async fn test_expired_token_returns_401_json(pool: PgPool) {
     assert_eq!(body["status"], "error", "debe ser JSON de error: {body}");
     assert_eq!(body["code"], 401, "code debe ser 401: {body}");
 }
+
+// ── FASE 4: inventario, ventas, anulación, switch-tenant y aislamiento ────────
+
+#[sqlx::test(migrations = "./migrations")]
+async fn test_inventory_movements_and_tenant_isolation(pool: PgPool) {
+    let router = build_router(AppState::new(pool, test_config()));
+    let tok_a = register(&router, "Inv A", "inv-a", "admin@inv-a.test").await;
+    let tok_b = register(&router, "Inv B", "inv-b", "admin@inv-b.test").await;
+
+    let (st, created) = call(
+        &router,
+        Method::POST,
+        "/api/v1/products",
+        Some(&tok_a),
+        None,
+        Some(json!({ "sku": "INV-1", "name": "Mouse", "price": 25.0, "stock": 10 })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED, "{created}");
+    let prod_id = created["data"]["id"].as_str().unwrap().to_owned();
+
+    // Entrada de 5 unidades → stock 15
+    let (st, mv_in) = call(
+        &router,
+        Method::POST,
+        "/api/v1/inventory/movements",
+        Some(&tok_a),
+        None,
+        Some(json!({
+            "productId": prod_id,
+            "movementType": "in",
+            "quantity": 5,
+            "reason": "Compra proveedor"
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED, "{mv_in}");
+    assert_eq!(mv_in["data"]["previousStock"], 10);
+    assert_eq!(mv_in["data"]["newStock"], 15);
+
+    // Salida mayor al stock → 400
+    let (st, bad_out) = call(
+        &router,
+        Method::POST,
+        "/api/v1/inventory/movements",
+        Some(&tok_a),
+        None,
+        Some(json!({
+            "productId": prod_id,
+            "movementType": "out",
+            "quantity": 50
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST, "{bad_out}");
+
+    // Tenant B no puede registrar movimientos sobre el producto de Tenant A → 404
+    let (st, cross) = call(
+        &router,
+        Method::POST,
+        "/api/v1/inventory/movements",
+        Some(&tok_b),
+        None,
+        Some(json!({
+            "productId": prod_id,
+            "movementType": "in",
+            "quantity": 1
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::NOT_FOUND, "{cross}");
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn test_sales_lifecycle_stock_deduction_cancel_and_isolation(pool: PgPool) {
+    let router = build_router(AppState::new(pool, test_config()));
+    let tok_a = register(&router, "Sale A", "sale-a", "admin@sale-a.test").await;
+    let tok_b = register(&router, "Sale B", "sale-b", "admin@sale-b.test").await;
+
+    let (_, cust) = call(
+        &router,
+        Method::POST,
+        "/api/v1/customers",
+        Some(&tok_a),
+        None,
+        Some(json!({ "name": "Cliente Uno" })),
+    )
+    .await;
+    let cust_id = cust["data"]["id"].as_str().unwrap().to_owned();
+
+    let (_, prod) = call(
+        &router,
+        Method::POST,
+        "/api/v1/products",
+        Some(&tok_a),
+        None,
+        Some(json!({ "sku": "SAL-1", "name": "Teclado", "price": 50.0, "stock": 10 })),
+    )
+    .await;
+    let prod_id = prod["data"]["id"].as_str().unwrap().to_owned();
+
+    // Crear venta de 3 unidades → total 150, stock queda en 7
+    let (st, sale) = call(
+        &router,
+        Method::POST,
+        "/api/v1/sales",
+        Some(&tok_a),
+        None,
+        Some(json!({
+            "customerId": cust_id,
+            "notes": "Venta contado",
+            "items": [{ "productId": prod_id, "quantity": 3 }]
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED, "{sale}");
+    let sale_id = sale["data"]["id"].as_str().unwrap().to_owned();
+    assert_eq!(sale["data"]["status"], "completed");
+
+    let (_, prod_after) = call(
+        &router,
+        Method::GET,
+        &format!("/api/v1/products/{prod_id}"),
+        Some(&tok_a),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(prod_after["data"]["stock"], 7);
+
+    // Tenant B no puede ver ni anular la venta de Tenant A → 404
+    let (st, _) = call(
+        &router,
+        Method::GET,
+        &format!("/api/v1/sales/{sale_id}"),
+        Some(&tok_b),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+
+    // Tenant B no puede crear venta usando producto de Tenant A → 404
+    let (st, _) = call(
+        &router,
+        Method::POST,
+        "/api/v1/sales",
+        Some(&tok_b),
+        None,
+        Some(json!({ "items": [{ "productId": prod_id, "quantity": 1 }] })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+
+    // Anular venta restaura stock a 10
+    let (st, cancelled) = call(
+        &router,
+        Method::POST,
+        &format!("/api/v1/sales/{sale_id}/cancel"),
+        Some(&tok_a),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{cancelled}");
+    assert_eq!(cancelled["data"]["status"], "cancelled");
+
+    let (_, prod_restored) = call(
+        &router,
+        Method::GET,
+        &format!("/api/v1/products/{prod_id}"),
+        Some(&tok_a),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(prod_restored["data"]["stock"], 10);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn test_switch_tenant_requires_membership(pool: PgPool) {
+    let router = build_router(AppState::new(pool.clone(), test_config()));
+    let tok_a = register(&router, "Sw A", "sw-a", "admin@sw-a.test").await;
+    let tok_b = register(&router, "Sw B", "sw-b", "admin@sw-b.test").await;
+
+    let (_, tenant_b) = call(
+        &router,
+        Method::GET,
+        "/api/v1/tenants/me",
+        Some(&tok_b),
+        None,
+        None,
+    )
+    .await;
+    let tenant_b_id = tenant_b["data"]["id"].as_str().unwrap().to_owned();
+
+    // Sin membresía en B → 403 Forbidden
+    let (st, _) = call(
+        &router,
+        Method::POST,
+        "/api/v1/auth/switch-tenant",
+        Some(&tok_a),
+        None,
+        Some(json!({ "tenantId": tenant_b_id })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+
+    // Agregamos membresía en BD y ahora switch-tenant emite token válido para B
+    let (_, me_a) = call(
+        &router,
+        Method::GET,
+        "/api/v1/auth/me",
+        Some(&tok_a),
+        None,
+        None,
+    )
+    .await;
+    let user_a_id = uuid::Uuid::parse_str(me_a["data"]["id"].as_str().unwrap()).unwrap();
+    let tid_b = uuid::Uuid::parse_str(&tenant_b_id).unwrap();
+
+    sqlx::query("INSERT INTO memberships (user_id, tenant_id, role) VALUES ($1, $2, 'manager')")
+        .bind(user_a_id)
+        .bind(tid_b)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (st, switched) = call(
+        &router,
+        Method::POST,
+        "/api/v1/auth/switch-tenant",
+        Some(&tok_a),
+        None,
+        Some(json!({ "tenantId": tenant_b_id })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{switched}");
+    assert_eq!(switched["data"]["tenant"]["id"], tenant_b_id);
+    assert_eq!(switched["data"]["user"]["role"], "manager");
+}

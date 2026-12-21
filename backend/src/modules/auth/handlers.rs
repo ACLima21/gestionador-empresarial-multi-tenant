@@ -46,6 +46,18 @@ pub async fn tenant_list(
     )
 }
 
+/// POST /auth/switch-tenant — cambia de empresa activa si el usuario tiene membresía vigente.
+pub async fn switch_tenant(
+    State(s): State<AppState>,
+    ctx: TenantCtx,
+    ApiJson(req): ApiJson<SwitchTenantRequest>,
+) -> ApiResult<AuthResponse> {
+    ok(
+        service::switch_tenant(&s.db, &s.config, ctx.user_id, req.tenant_id).await?,
+        "Contexto de empresa actualizado",
+    )
+}
+
 /// POST /auth/logout — valida el token (sin token -> 401) y responde 200.
 /// La revocación real de tokens es PENDIENTE: requiere migración acordada con Cedeño/Ushiña.
 pub async fn logout(_ctx: TenantCtx) -> ApiResult<Value> {

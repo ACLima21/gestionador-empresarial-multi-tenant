@@ -4,7 +4,7 @@ Backend en Rust del Gestionador Empresarial Multi-Tenant. Sprint 2.
 
 ## Requisitos
 
-- Rust 1.85 o superior → https://rustup.rs
+- Rust 1.89 o superior (declarado en `Cargo.toml` como `rust-version = "1.89"`) → https://rustup.rs
 - PostgreSQL 16 (local)
 
 ## Correr
@@ -39,6 +39,7 @@ cargo clippy -- -D warnings
 | GET | /auth/me | Autenticado |
 | POST | /auth/logout | Autenticado |
 | GET | /auth/tenants | Autenticado |
+| POST | /auth/switch-tenant | Autenticado |
 | GET | /tenants/branding?subdomain= | Público |
 | GET | /tenants/me | Autenticado |
 | PATCH | /tenants/me | Admin |
@@ -56,6 +57,13 @@ cargo clippy -- -D warnings
 | GET | /products/{id} | Todos |
 | PATCH | /products/{id} | Admin, Manager |
 | DELETE | /products/{id} | Admin, Manager |
+| GET | /inventory/movements | Todos |
+| POST | /inventory/movements | Admin, Manager |
+| GET | /sales | Todos |
+| GET | /sales/summary | Todos |
+| POST | /sales | Todos |
+| GET | /sales/{id} | Todos |
+| POST | /sales/{id}/cancel | Admin, Manager |
 
 ## Notas sobre endpoints
 

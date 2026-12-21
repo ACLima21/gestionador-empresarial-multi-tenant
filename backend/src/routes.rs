@@ -1,6 +1,6 @@
 use crate::{
     errors::AppError,
-    modules::{auth, customers, products, tenants, users},
+    modules::{auth, customers, inventory, products, sales, tenants, users},
     response::{ok, ApiResult},
     state::AppState,
 };
@@ -60,7 +60,9 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/tenants", tenants::routes())
         .nest("/users", users::routes())
         .nest("/customers", customers::routes())
-        .nest("/products", products::routes());
+        .nest("/products", products::routes())
+        .nest("/inventory", inventory::routes())
+        .nest("/sales", sales::routes());
 
     Router::new()
         .nest("/api/v1", api)

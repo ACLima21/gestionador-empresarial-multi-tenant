@@ -23,6 +23,12 @@ pub struct LoginRequest {
     pub tenant_id: Option<Uuid>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SwitchTenantRequest {
+    pub tenant_id: Uuid,
+}
+
 #[derive(Debug, Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct UserDto {

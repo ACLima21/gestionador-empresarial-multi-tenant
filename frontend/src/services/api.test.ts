@@ -79,6 +79,39 @@ describe('Cliente HTTP api (interceptores) y authService', () => {
     expect(capturedHeaders.tenantId).toBeUndefined();
   });
 
+  it('no envía Authorization ni X-Tenant-ID en rutas públicas de login y registro aunque exista un token previo', async () => {
+    let capturedHeaders: Record<string, unknown> = {};
+
+    const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
+      capturedHeaders = {
+        authorization: config.headers.get('Authorization'),
+        tenantId: config.headers.get('X-Tenant-ID'),
+      };
+      return {
+        data: { status: 'success', data: {}, message: 'ok' },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
+
+    api.defaults.adapter = mockAdapter;
+    configureApiAuth({
+      getToken: () => 'stale-token',
+      getTenantId: () => '11111111-1111-1111-1111-111111111111',
+      onUnauthorized: () => undefined,
+    });
+
+    await api.post('/auth/login', { email: 'admin@empresa.com', password: 'password123' });
+    expect(capturedHeaders.authorization).toBeUndefined();
+    expect(capturedHeaders.tenantId).toBeUndefined();
+
+    await api.post('/auth/register', { companyName: 'Test' });
+    expect(capturedHeaders.authorization).toBeUndefined();
+    expect(capturedHeaders.tenantId).toBeUndefined();
+  });
+
   it('dispara onUnauthorized ante un 401 en rutas protegidas', async () => {
     const onUnauthorized = vi.fn();
 

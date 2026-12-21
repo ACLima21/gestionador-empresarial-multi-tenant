@@ -77,7 +77,7 @@ La revocación real queda pendiente como deuda técnica (requiere migración de 
 
 ## Scripts
 
-**`scripts/smoke-test.ps1`** — Requiere PowerShell 5.1 o superior.
+**`scripts/smoke-test.ps1`** — Compatible con Windows PowerShell 5.1 y PowerShell 7+.
 Ejecutar con:
 ```powershell
 .\scripts\smoke-test.ps1 -BaseUrl "http://localhost:8080/api/v1"

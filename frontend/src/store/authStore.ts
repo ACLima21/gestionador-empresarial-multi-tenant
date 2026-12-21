@@ -43,6 +43,7 @@ export interface AuthState {
   hydrateSession: () => Promise<void>;
   fetchUserTenants: () => Promise<TenantMembership[]>;
   refreshTenant: () => Promise<void>;
+  updateTenantState: (tenant: Tenant) => void;
   logout: (reason?: string, options?: LogoutOptions) => Promise<void>;
   clearError: () => void;
   clearSessionMessage: () => void;
@@ -307,6 +308,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch {
       // Si el token venció, el interceptor 401 limpiará la sesión automáticamente.
     }
+  },
+
+  updateTenantState: (tenant) => {
+    const { user, tenants } = get();
+    const updatedMemberships = tenants.map((item) =>
+      item.id === tenant.id
+        ? { ...item, name: tenant.name, subdomain: tenant.subdomain }
+        : item,
+    );
+    syncTenantContext(user, tenant, updatedMemberships);
+    set({ tenant, tenants: updatedMemberships });
   },
 
   logout: async (reason, options) => {

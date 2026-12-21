@@ -43,6 +43,11 @@ export interface PublicBranding {
   settings: TenantSettings;
 }
 
+export interface UpdateTenantPayload {
+  name?: string;
+  settings?: TenantSettings;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -51,10 +56,28 @@ export interface User {
   tenantId: string;
 }
 
+export interface CreateUserPayload {
+  email: string;
+  fullName: string;
+  password: string;
+  role: UserRole;
+}
+
+export interface ChangeRolePayload {
+  role: UserRole;
+}
+
 export interface ApiResponse<T> {
   status: 'success';
   data: T;
   message: string;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  page: number;
+  perPage: number;
+  total: number;
 }
 
 export interface FieldError {
@@ -96,6 +119,33 @@ export interface HealthStatus {
   database: string;
 }
 
+export interface Customer {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerListQuery {
+  page?: number;
+  perPage?: number;
+  q?: string;
+}
+
+export interface CreateCustomerPayload {
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+}
+
+export interface UpdateCustomerPayload {
+  name?: string;
+  email?: string | null;
+  phone?: string | null;
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -103,6 +153,29 @@ export interface Product {
   category: string;
   price: number;
   stock: number;
+}
+
+export interface ProductListQuery {
+  page?: number;
+  perPage?: number;
+  q?: string;
+  category?: string;
+}
+
+export interface CreateProductPayload {
+  sku: string;
+  name: string;
+  category?: string;
+  price: number;
+  stock?: number;
+}
+
+export interface UpdateProductPayload {
+  sku?: string;
+  name?: string;
+  category?: string;
+  price?: number;
+  stock?: number;
 }
 
 export interface AccountBranch {
